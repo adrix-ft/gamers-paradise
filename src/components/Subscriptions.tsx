@@ -350,15 +350,15 @@ export default function Subscriptions() {
 
       {/* Additional Custom Subscriptions from Admin/Database (if any) */}
       {subscriptions.length > 0 && (
-        <div className="space-y-6 pt-4">
-          <div className="flex items-center gap-3">
-            <div className="w-1.5 h-5 bg-gray-900 rounded-full" />
-            <h2 className="text-lg font-black uppercase tracking-widest text-gray-900">
-              More Gaming Passes
+        <div className="space-y-4 sm:space-y-6 pt-2 sm:pt-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="w-1 sm:w-1.5 h-4 sm:h-5 bg-gray-900 rounded-full" />
+            <h2 className="text-sm sm:text-lg font-black uppercase tracking-wider sm:tracking-widest text-gray-900">
+              Other Subscriptions
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 hide-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible">
             {subscriptions.map((sub) => {
               const currentPricingIdx = selectedCustomPricing[sub.id] || 0;
               const currentPricingArray = Array.isArray(sub.pricing) ? sub.pricing : [];
@@ -371,7 +371,7 @@ export default function Subscriptions() {
               return (
                 <div
                   key={sub.id}
-                  className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-3xl p-6 flex flex-col justify-between shadow-sm space-y-4"
+                  className="w-[78vw] sm:w-[320px] md:w-auto shrink-0 snap-start bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-col justify-between shadow-sm space-y-3 sm:space-y-4"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
