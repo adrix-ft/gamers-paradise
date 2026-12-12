@@ -17,7 +17,7 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
           content: (
             <div className="space-y-4 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
               <p className="text-gray-900 font-semibold">
-                Welcome to Trust Vault. By purchasing from us, you agree to the following terms and usage guidelines:
+                Welcome to Gamers Paradise. By purchasing or renting from us, you agree to the following terms and usage guidelines:
               </p>
 
               <div className="bg-[#F5F4EE] p-4 rounded-xl border border-[#E5E7EB] space-y-2">
@@ -46,7 +46,7 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-300 text-xs flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Disclaimer of Ownership:</strong> Trust Vault is an independent digital game store facilitator. We do not claim ownership of any third-party intellectual properties.
+                  <strong>Disclaimer of Ownership:</strong> Gamers Paradise is an independent digital game rental facilitator. We do not claim ownership of any third-party intellectual properties.
                 </span>
               </div>
 
@@ -79,7 +79,7 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
           content: (
             <div className="space-y-4 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
               <p>
-                Your privacy is vital to us. Trust Vault collects only necessary transaction details (such as contact handles and payment confirmations) required to deliver your game accounts or keys securely via WhatsApp or direct communication channels.
+                Your privacy is vital to us. Gamers Paradise collects only necessary transaction details (such as contact handles and payment confirmations) required to deliver your game accounts or PS Plus access securely via WhatsApp or direct communication channels.
               </p>
               <p>
                 We never store sensitive banking credentials or passwords on our servers. All information provided by customers remains confidential and is never sold or shared with external marketing third parties.
@@ -95,7 +95,7 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
           content: (
             <div className="space-y-4 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
               <p>
-                Prices and promotional discounts on Trust Vault are subject to change based on regional availability, publisher updates, and special seasonal events.
+                Prices and promotional discounts on Gamers Paradise are subject to change based on regional availability, publisher updates, and special seasonal events.
               </p>
               <p>
                 Discounts marked with original price strikethroughs reflect promotional savings calculated directly against standard retail benchmarks at the time of catalog updates.
@@ -106,15 +106,15 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
 
       case 'about':
         return {
-          title: 'About Trust Vault',
+          title: 'About Gamers Paradise',
           icon: Info,
           content: (
             <div className="space-y-4 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
               <p className="text-gray-900 font-semibold">
-                Your trusted gateway to affordable, high-speed, next-gen gaming.
+                Your trusted gateway to affordable, high-speed, next-gen PlayStation gaming.
               </p>
               <p>
-                Trust Vault was built by gamers, for gamers. We bridge the gap between high-end entertainment and accessibility, ensuring quick verification, secure customer proofs, and seamless support for every title you play.
+                Gamers Paradise was built by gamers, for gamers. We bridge the gap between high-end entertainment and accessibility, ensuring quick verification, secure customer proofs, and seamless support for every title you play.
               </p>
             </div>
           )

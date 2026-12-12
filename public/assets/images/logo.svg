@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="#FCFBF6" stroke="#E5E7EB" stroke-width="4"/>
+  <!-- Cyan Rising Sun Arc -->
+  <path d="M46 46 A14 14 0 0 1 74 46" stroke="#13B5D8" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <!-- Controller Outer Body -->
+  <path d="M31 44 C24 44 19 50 17 60 L13 83 C11.5 92 18 98 25 96 C30 94.5 34 89 37 83 L43 74 H77 L83 83 C86 89 90 94.5 95 96 C102 98 108.5 92 107 83 L103 60 C101 50 96 44 89 44 Z" fill="#FFFFFF" stroke="#0B2D5B" stroke-width="4.2" stroke-linejoin="round"/>
+  <!-- Shoulder Bumpers -->
+  <path d="M25 43 C27 39 33 38 38 40" stroke="#0B2D5B" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M95 43 C93 39 87 38 82 40" stroke="#0B2D5B" stroke-width="3.6" stroke-linecap="round"/>
+  <!-- Touchpad -->
+  <path d="M45 44 H75 L73 56 C72.5 58 70.5 59.5 68 59.5 H52 C49.5 59.5 47.5 58 47 56 Z" fill="#FCFBF6" stroke="#0B2D5B" stroke-width="3"/>
+  <!-- Palm Tree Trunk & Fronds -->
+  <path d="M58 55 Q57.5 40 61 27 L64 27 Q62 40 62.5 55 Z" fill="#0B2D5B"/>
+  <path d="M62 27 C55 21 47 22 42 26 C48 25 54 26 59 29 Z" fill="#0B2D5B"/>
+  <path d="M62 27 C55 18 49 16 45 17 C51 19 56 22 60 27 Z" fill="#0B2D5B"/>
+  <path d="M62 27 C61 18 57 14 53 12 C58 15 61 20 63 26 Z" fill="#0B2D5B"/>
+  <path d="M62 27 C67 19 73 17 78 19 C72 20 67 23 64 27 Z" fill="#0B2D5B"/>
+  <path d="M62 27 C69 23 76 25 80 30 C74 27 68 27 63 29 Z" fill="#0B2D5B"/>
+  <!-- D-Pad -->
+  <path d="M31 53 V65 M25 59 H37" stroke="#0B2D5B" stroke-width="4.2" stroke-linecap="round"/>
+  <!-- Analog Sticks -->
+  <circle cx="46" cy="73" r="6" fill="#FCFBF6" stroke="#0B2D5B" stroke-width="3.6"/>
+  <circle cx="74" cy="73" r="6" fill="#FCFBF6" stroke="#0B2D5B" stroke-width="3.6"/>
+  <!-- Face Buttons -->
+  <circle cx="89" cy="52" r="2.7" fill="#0B2D5B"/>
+  <circle cx="95" cy="58" r="2.7" fill="#0B2D5B"/>
+  <circle cx="89" cy="64" r="2.7" fill="#0B2D5B"/>
+  <circle cx="83" cy="58" r="2.7" fill="#0B2D5B"/>
+</svg>

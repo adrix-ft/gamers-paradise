@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import BrandLogo from './BrandLogo';
 
 export default function AdminLogin() {
   const { setIsAdmin, showAdminLogin, setShowAdminLogin } = useStore();
@@ -61,9 +62,12 @@ export default function AdminLogin() {
             <X className="w-5 h-5" />
           </button>
           
-          <h2 className="text-2xl font-black tracking-wider text-[#1F2937] uppercase mb-6 text-center">
-            Admin Access
-          </h2>
+          <div className="flex flex-col items-center mb-6">
+            <BrandLogo layout="stacked" size="md" showSubtitle className="mb-3" />
+            <h2 className="text-xl font-black tracking-wider text-[#1F2937] uppercase text-center">
+              Admin Access
+            </h2>
+          </div>
 
           {error && (
             <div className="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded mb-6 text-sm font-bold text-center uppercase tracking-wide">

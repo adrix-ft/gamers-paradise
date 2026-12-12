@@ -1,6 +1,18 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { gamesList as defaultGamesList, MASTER_CATALOG } from '../data/games';
 import { getGameCoverUrl } from '../utils/image';
+import { apiFetch } from '../utils/api';
+import {
+  DEFAULT_PS_PLUS_DATA,
+  PsPlusSheetData,
+  SheetGameAvailability,
+  fetchLiveSheetCsv,
+  findSheetAvailability,
+  normalizeFuzzyGameKey,
+  normalizeGameKey,
+  parseGoogleSheetCsv,
+  stripPlatformSuffix,
+} from '../utils/sheetAvailability';
 
 export type GameVariant = {
   name: string;
@@ -14,6 +26,7 @@ export type Game = {
   categories?: string[];
   description?: string;
   originalPrice?: string;
+  officialStorePrice?: string;
   customTags?: string[];
   tagColors?: Record<string, string>;
   onSale?: boolean;
@@ -32,6 +45,7 @@ export type Game = {
   screenshots?: string[];
   sysReqMinimum?: string;
   sysReqRecommended?: string;
+  isFromSheet?: boolean;
 };
 
 export const isPlayStationPlatform = (filter?: string): boolean => {
@@ -134,6 +148,16 @@ type StoreContextType = {
   setConfirmReq: (req: ConfirmRequest | null) => void;
   globalTagColors: Record<string, string>;
   updateGlobalTagColors: (colors: Record<string, string>) => void;
+  sheetGames: SheetGameAvailability[];
+  sheetGamesByKey: Record<string, SheetGameAvailability>;
+  psPlusData: PsPlusSheetData;
+  sheetLoaded: boolean;
+  sheetRefreshing: boolean;
+  sheetLastUpdated: string | null;
+  refreshSheetAvailability: () => Promise<void>;
+  mergedShopGames: Game[];
+  shopOffersOnly: boolean;
+  setShopOffersOnly: (offersOnly: boolean) => void;
 };
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
@@ -237,7 +261,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const fetchBundleDiscounts = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/bundle-discounts`);
+        const response = await apiFetch('/api/bundle-discounts');
         if (response.ok) {
           const data = await response.json();
           setBundleDiscounts(data);
@@ -261,7 +285,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const fetchGlobalTagColors = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/settings/global-tag-colors`);
+        const response = await apiFetch('/api/settings/global-tag-colors');
         if (response.ok) {
           const data = await response.json();
           if (Object.keys(data).length > 0) {
@@ -310,11 +334,11 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const fetchSubscriptions = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/subscriptions`);
+        const response = await apiFetch('/api/subscriptions');
         if (response.ok) {
           const data = await response.json();
           try {
-            const orderRes = await fetch(`${API_BASE_URL}/api/subscriptions/order`);
+            const orderRes = await apiFetch('/api/subscriptions/order');
             if (orderRes.ok) {
               const orderIds = await orderRes.json();
               if (Array.isArray(orderIds) && orderIds.length > 0) {
@@ -462,11 +486,11 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const fetchGames = async () => {
       try {
-        // Fetch all data concurrently
+        // Fetch all data concurrently (with automatic Render fallback if local backend isn't running)
         const [response, orderRes, heroOrderRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/products`),
-          fetch(`${API_BASE_URL}/api/products/order`).catch(() => null),
-          fetch(`${API_BASE_URL}/api/products/hero-order`).catch(() => null)
+          apiFetch('/api/products'),
+          apiFetch('/api/products/order').catch(() => null),
+          apiFetch('/api/products/hero-order').catch(() => null)
         ]);
         
         const data = await response.json();
@@ -632,6 +656,24 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
     setCart([]);
   };
 
+  // ==================== SHOP & PS PLUS STATE (DATABASE-BACKED) ====================
+  const [sheetGames] = useState<SheetGameAvailability[]>([]);
+  const [sheetGamesByKey] = useState<Record<string, SheetGameAvailability>>({});
+  const [psPlusData] = useState<PsPlusSheetData>(DEFAULT_PS_PLUS_DATA);
+  const [sheetLoaded] = useState(true);
+  const [sheetRefreshing] = useState(false);
+  const [sheetLastUpdated] = useState<string | null>(null);
+  const [shopOffersOnly, setShopOffersOnly] = useState(false);
+
+  const refreshSheetAvailability = useCallback(async () => {}, []);
+
+  // Use strictly the games from our database (catalog)
+  const mergedShopGames = useMemo<Game[]>(() => {
+    return catalog.filter(
+      g => !g.categories?.some(c => c.toLowerCase() === 'bundles')
+    );
+  }, [catalog]);
+
   return React.createElement(StoreContext.Provider, {
     value: {
       collections, updateCollection, addCollection, removeCollection,
@@ -647,7 +689,9 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       showAdminLogin, setShowAdminLogin,
       catalog, heroOrder, setHeroOrder, updateGame, addGame, removeGame, reorderCatalog, resetCatalog,
       toasts, showToast, removeToast, confirmReq, setConfirmReq,
-      globalTagColors, updateGlobalTagColors
+      globalTagColors, updateGlobalTagColors,
+      sheetGames, sheetGamesByKey, psPlusData, sheetLoaded, sheetRefreshing, sheetLastUpdated, refreshSheetAvailability,
+      mergedShopGames, shopOffersOnly, setShopOffersOnly
     }
   }, children);
 };

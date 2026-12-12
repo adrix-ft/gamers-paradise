@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Users, Gift, Sparkles } from 'lucide-react';
+import { STORE_COMMUNITY_URL } from '../utils/image';
+import { BrandMark } from './BrandLogo';
 
 export default function WhatsAppPopup() {
   const [isOpen, setIsOpen] = useState(false);
@@ -82,9 +84,10 @@ export default function WhatsAppPopup() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.3 }}
-                  className="text-2xl font-black text-gray-900 uppercase tracking-widest mb-3 drop-shadow-sm"
+                  className="text-xl sm:text-2xl font-black text-gray-900 uppercase tracking-widest mb-3 drop-shadow-sm flex items-center justify-center gap-2.5"
                 >
-                  Join Our Community
+                  <BrandMark variant="light" className="w-8 h-7 shrink-0" />
+                  <span>Gamers Paradise</span>
                 </motion.h3>
                 
                 <motion.p 
@@ -130,7 +133,7 @@ export default function WhatsAppPopup() {
                   transition={{ delay: 0.6 }}
                 >
                   <a
-                    href="https://chat.whatsapp.com/JLfUrgzjAL885hMN6DFUfT"
+                    href={STORE_COMMUNITY_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={handleJoin}

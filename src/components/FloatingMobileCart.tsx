@@ -7,7 +7,10 @@ export default function FloatingMobileCart() {
 
   if (cart.length === 0) return null;
 
-  const total = cart.reduce((acc, item) => acc + parseInt(item.price.replace(/[^0-9]/g, '')), 0);
+  const total = cart.reduce((acc, item) => {
+    const priceStr = item.purchaseType === 'rent' ? (item.rentPrice || item.price) : item.price;
+    return acc + (parseInt(priceStr.replace(/[^0-9]/g, ''), 10) || 0);
+  }, 0);
 
   return (
     <AnimatePresence>

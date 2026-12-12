@@ -1,27 +1,25 @@
 import { useState, useEffect } from 'react';
-import { useStore, matchesPlatform, isPlayStationPlatform } from '../context/StoreContext';
-import { getGameCoverUrl } from '../utils/image';
+import { useStore, matchesPlatform } from '../context/StoreContext';
+import { FALLBACK_COVER_SVG, getGameCoverUrl } from '../utils/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShoppingCart, ChevronLeft, ChevronRight } from 'lucide-react';
 import PlatformTags from './PlatformTags';
 
 export default function Hero() {
-  const { addToCart, catalog, heroOrder, catalogLoaded, platformFilter, setSelectedCategory } = useStore();
+  const { catalog, heroOrder, catalogLoaded, setSelectedCategory } = useStore();
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // 1. Initial filter: Must be showInHero AND match the current platform tab
+  // 1. Initial filter: Must be showInHero AND match PlayStation from our database
   let heroGames = catalog.filter(game => {
     if (!game.showInHero) return false;
-
-    if (!matchesPlatform(game.categories, platformFilter)) return false;
+    if (!matchesPlatform(game.categories, 'PS')) return false;
     return true;
   });
 
-  // 2. Fallback logic: If no hero games exist for this specific platform, 
-  // grab the top 5 games on sale for this specific platform.
+  // 2. Fallback logic: grab top 5 PlayStation games on sale from our database
   if (heroGames.length === 0) {
     heroGames = catalog.filter(game => {
-      if (!matchesPlatform(game.categories, platformFilter)) return false;
+      if (!matchesPlatform(game.categories, 'PS')) return false;
       return true;
     }).sort((a, b) => (b.onSale ? 1 : 0) - (a.onSale ? 1 : 0)).slice(0, 5);
   }
@@ -48,11 +46,6 @@ export default function Hero() {
     return 0;
   });
 
-  // Reset slider to the first slide whenever the platform tab changes
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [platformFilter]);
-
   useEffect(() => {
     if (heroGames.length === 0) return;
     const timer = setInterval(() => {
@@ -63,8 +56,8 @@ export default function Hero() {
 
   if (!catalogLoaded && heroGames.length === 0) {
     return (
-      <div className="w-full mx-auto px-4 sm:px-6 lg:px-12 xl:px-24 pt-6 md:pt-8 pb-4">
-        <div className="flex flex-col lg:flex-row gap-0 bg-[#FCFBF6] rounded-2xl overflow-hidden border border-[#E5E7EB] shadow-2xl w-full animate-pulse h-[350px] lg:h-[400px]">
+      <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 pt-3 sm:pt-6 md:pt-8 pb-2 sm:pb-4">
+        <div className="flex flex-col lg:flex-row gap-0 bg-[#FCFBF6] rounded-xl sm:rounded-2xl overflow-hidden border border-[#E5E7EB] shadow-lg sm:shadow-2xl w-full animate-pulse h-[260px] sm:h-[350px] lg:h-[400px]">
            {/* Left Image Skeleton */}
            <div className="w-full lg:w-2/3 h-full bg-[#F5F4EE] relative overflow-hidden hidden lg:block">
              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-[shimmer_1.5s_infinite]" />
@@ -99,9 +92,9 @@ export default function Hero() {
   const activeGame = heroGames[safeIndex];
 
   return (
-    <div className="w-full mx-auto px-4 sm:px-6 lg:px-12 xl:px-24 pt-6 md:pt-8 pb-4">
+    <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 pt-3 sm:pt-6 md:pt-8 pb-2 sm:pb-4">
       
-      <div className="flex flex-col lg:flex-row gap-0 bg-[#FCFBF6] rounded-2xl overflow-hidden border border-[#E5E7EB] shadow-2xl w-full">
+      <div className="flex flex-col lg:flex-row gap-0 bg-[#FCFBF6] rounded-xl sm:rounded-2xl overflow-hidden border border-[#E5E7EB] shadow-lg sm:shadow-2xl w-full">
         
         {/* Left: 16:9 Banner */}
         <div className="w-full lg:w-2/3 aspect-video relative group overflow-hidden bg-[#F5F4EE]">
@@ -119,7 +112,7 @@ export default function Hero() {
                   (activeGame.customCoverUrl?.includes('library_600x900') 
                     ? activeGame.customCoverUrl.replace(/library_600x900(_2x)?\.jpg/, 'header.jpg')
                     : (activeGame.customCoverUrl || getGameCoverUrl(activeGame.title)))
-                }')` 
+                }'), url('${FALLBACK_COVER_SVG}')` 
               }}
             />
           </AnimatePresence>
@@ -144,7 +137,7 @@ export default function Hero() {
         </div>
 
         {/* Right: Game Details */}
-        <div className="w-full lg:w-1/3 p-5 sm:p-6 lg:p-8 flex flex-col justify-between relative bg-[#FCFBF6] overflow-hidden">
+        <div className="w-full lg:w-1/3 p-3.5 sm:p-6 lg:p-8 flex flex-col justify-between relative bg-[#FCFBF6] overflow-hidden">
           <AnimatePresence mode="popLayout">
             <motion.div
               key={activeGame.title}
@@ -154,57 +147,57 @@ export default function Hero() {
               transition={{ duration: 0.5, ease: "easeOut" }}
               className="flex flex-col h-full justify-between"
             >
-              <div className="min-h-[160px] sm:min-h-[220px] flex flex-col justify-start">
-                <div className="inline-block px-3 py-1 mb-3 rounded-full bg-[#E5E7EB]/60 border border-[#D1D5DB]/40 text-[#1F2937] text-[10px] font-bold tracking-widest uppercase self-start shadow-sm shrink-0">
+              <div className="sm:min-h-[180px] flex flex-col justify-start">
+                <div className="hidden sm:inline-block px-3 py-1 mb-3 rounded-full bg-[#E5E7EB]/60 border border-[#D1D5DB]/40 text-[#1F2937] text-[10px] font-bold tracking-widest uppercase self-start shadow-sm shrink-0">
                   {activeGame.onSale ? 'Trending Now' : 'Featured'}
                 </div>
-                <h2 className="text-xl sm:text-2xl font-black text-gray-900 uppercase tracking-wider mb-1 drop-shadow-md line-clamp-2 sm:line-clamp-1">
+                <h2 className="text-base sm:text-2xl font-black text-gray-900 uppercase tracking-wide sm:tracking-wider mb-1 sm:drop-shadow-md line-clamp-1">
                   {activeGame.title}
                 </h2>
-                <p className="text-[#4B5563] text-[10px] font-extrabold tracking-widest uppercase mb-2 shrink-0">
+                <p className="hidden sm:block text-[#4B5563] text-[10px] font-extrabold tracking-widest uppercase mb-2 shrink-0">
                   EXPERIENCE THE JOURNEY
                 </p>
-                <p className="text-[#4B5563] text-[11px] sm:text-sm leading-relaxed line-clamp-3">
+                <p className="hidden sm:line-clamp-3 text-[#4B5563] text-xs sm:text-sm leading-relaxed">
                   {(activeGame.description || 'Dive into an unforgettable adventure.').replace(/<[^>]*>?/gm, '')}
                 </p>
               </div>
               
-              <div className="pt-2 sm:pt-4 mt-auto">
+              <div className="pt-2 sm:pt-4 mt-auto flex sm:block items-center justify-between gap-3">
                 {(() => {
                   const isAvailablePS = activeGame.categories?.some(c => c.includes('PS'));
-                  const showPSPrice = isPlayStationPlatform(platformFilter) && isAvailablePS && activeGame.variants && activeGame.variants.length > 0;
-                  const displayPrice = showPSPrice ? activeGame.variants![0].price : activeGame.price;
+                  const showPSPrice = isAvailablePS && activeGame.variants && activeGame.variants.length > 0;
+                  const displayPrice = showPSPrice ? activeGame.variants![0].price : (activeGame.rentPrice || activeGame.price);
                   const displayOriginalPrice = showPSPrice ? activeGame.variants![0].originalPrice : (activeGame.onSale ? activeGame.originalPrice : undefined);
                   
                   return (
-                    <div className="flex items-baseline gap-3 mb-3 sm:mb-4">
+                    <div className="flex items-baseline gap-1.5 sm:gap-2 sm:mb-4 shrink-0">
                       {displayOriginalPrice && (
-                        <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through decoration-red-400/50">{displayOriginalPrice}</span>
+                        <span className="text-[10px] sm:text-xs font-bold text-red-400 line-through decoration-red-400/50">{displayOriginalPrice}</span>
                       )}
-                      <span className="text-2xl sm:text-3xl font-black text-gray-900">{displayPrice}</span>
+                      <span className="text-lg sm:text-3xl font-black text-gray-900">{displayPrice}</span>
                     </div>
                   );
                 })()}
                 
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-1 sm:flex-none max-w-[170px] sm:max-w-none">
                   <button
                     onClick={() => setSelectedCategory('Game: ' + activeGame.title)}
-                    className={`flex-1 py-3.5 rounded-xl bg-gray-900 hover:bg-gray-800 border border-transparent text-white font-bold transition-all shadow-[0_8px_20px_rgba(0,0,0,0.15)] hover:shadow-[0_10px_25px_rgba(0,0,0,0.25)] flex items-center justify-center gap-2.5 uppercase tracking-wider text-xs sm:text-sm cursor-pointer group hover:-translate-y-0.5`}
+                    className="flex-1 py-2.5 sm:py-3.5 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 border border-transparent text-white font-bold transition-all shadow-md sm:shadow-[0_8px_20px_rgba(0,0,0,0.15)] flex items-center justify-center gap-2 uppercase tracking-wider text-[11px] sm:text-sm cursor-pointer group hover:-translate-y-0.5"
                   >
-                    <ShoppingCart className="w-4 h-4 text-white group-hover:scale-110 transition-transform" />
-                    <span>Buy Now</span>
+                    <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white group-hover:scale-110 transition-transform" />
+                    <span>Rent Now</span>
                   </button>
                 </div>
               </div>
             </motion.div>
           </AnimatePresence>
 
-          <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t border-[#E5E7EB]/60">
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mt-2.5 pt-2.5 sm:mt-4 sm:pt-4 border-t border-[#E5E7EB]/60">
             {heroGames.map((_, idx) => (
               <button
                 key={idx}
                 onClick={() => setActiveIndex(idx)}
-                className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${idx === safeIndex ? 'bg-gray-900 w-6' : 'bg-gray-300 w-2 hover:bg-gray-400'}`}
+                className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 cursor-pointer ${idx === safeIndex ? 'bg-gray-900 w-5 sm:w-6' : 'bg-gray-300 w-1.5 sm:w-2 hover:bg-gray-400'}`}
               />
             ))}
           </div>

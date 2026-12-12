@@ -44,7 +44,7 @@ export default function UpcomingView() {
         </div>
         <button
           onClick={() => {
-            const text = encodeURIComponent("Hey Trust Vault, I want to pre-order an upcoming game!");
+            const text = encodeURIComponent("Hey Gamers Paradise, I want to pre-order an upcoming game!");
             window.location.href = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${text}`;
           }}
           className="w-full md:w-auto flex items-center justify-center gap-2 bg-green-600 hover:bg-green-500 text-white px-6 py-3.5 rounded-xl font-bold uppercase tracking-wider text-xs transition-colors shadow-lg shrink-0 cursor-pointer border-none"
@@ -102,7 +102,7 @@ export default function UpcomingView() {
                     <span className="font-black text-[#1F2937] text-sm sm:text-base">{gamePrice}</span>
                     <button
                       onClick={() => {
-                        const msg = `Hey Trust Vault, I would like to pre-order "${game.title}" for ${gamePrice}!`;
+                        const msg = `Hey Gamers Paradise, I would like to pre-order "${game.title}" for ${gamePrice}!`;
                         window.location.href = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
                       }}
                       className="w-full flex items-center justify-center gap-1.5 bg-green-600 hover:bg-green-500 text-white px-3 py-2 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-colors shadow cursor-pointer border-none"

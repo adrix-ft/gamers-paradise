@@ -875,6 +875,95 @@ app.put('/api/settings/global-tag-colors', async (req, res) => {
   }
 });
 
+// ==================== REAL-TIME GOOGLE SHEET AVAILABILITY PROXY ====================
+const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1sV6pvKggzLc5IZWYsIvSv8N40DWWdhKj-PiPlgMDx40/export?format=csv&gid=0';
+let cachedSheetCsv = null;
+let sheetCacheTime = 0;
+const SHEET_CACHE_DURATION = 60 * 1000; // 1 minute cache for real-time availability
+
+app.get('/api/sheet-availability', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === 'true';
+    if (!forceRefresh && cachedSheetCsv && Date.now() - sheetCacheTime < SHEET_CACHE_DURATION) {
+      return res.json({ csv: cachedSheetCsv, updatedAt: new Date(sheetCacheTime).toISOString(), cached: true });
+    }
+
+    const response = await fetch(SHEET_CSV_URL);
+    if (!response.ok) {
+      throw new Error(`Google Sheet fetch failed with status ${response.status}`);
+    }
+    const csv = await response.text();
+    cachedSheetCsv = csv;
+    sheetCacheTime = Date.now();
+    res.json({ csv, updatedAt: new Date(sheetCacheTime).toISOString(), cached: false });
+  } catch (err) {
+    if (cachedSheetCsv) {
+      return res.json({ csv: cachedSheetCsv, updatedAt: new Date(sheetCacheTime).toISOString(), cached: true, stale: true });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ==================== CUSTOMER REVIEWS ENDPOINTS ====================
+const reviewsPath = path.join(process.cwd(), 'reviews.json');
+
+app.get('/api/reviews', async (req, res) => {
+  try {
+    const reviews = await getSetting('customerReviews', [], reviewsPath);
+    res.json(Array.isArray(reviews) ? reviews : []);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/reviews', async (req, res) => {
+  try {
+    const { name, rating, comment, photoBase64 } = req.body;
+    const trimmedName = String(name || '').trim();
+    const trimmedComment = String(comment || '').trim();
+    const numericRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
+
+    if (!trimmedName || !trimmedComment) {
+      return res.status(400).json({ error: 'Name and review text are required.' });
+    }
+
+    let photoUrl = '';
+    if (photoBase64 && typeof photoBase64 === 'string' && photoBase64.startsWith('data:image/')) {
+      photoUrl = photoBase64;
+      try {
+        const base64Data = Buffer.from(photoBase64.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+        const fileExtension = photoBase64.substring(photoBase64.indexOf('/') + 1, photoBase64.indexOf(';')) || 'png';
+        const fileName = `review-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${fileExtension}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('covers')
+          .upload(fileName, base64Data, { contentType: `image/${fileExtension}`, upsert: true });
+        if (!uploadErr) {
+          const { data: publicURLData } = supabase.storage.from('covers').getPublicUrl(fileName);
+          if (publicURLData?.publicUrl) photoUrl = publicURLData.publicUrl;
+        }
+      } catch (e) {
+        // Keep base64 fallback if storage bucket isn't reachable
+      }
+    }
+
+    const existing = await getSetting('customerReviews', [], reviewsPath);
+    const list = Array.isArray(existing) ? existing : [];
+    const newReview = {
+      id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmedName.slice(0, 80),
+      rating: numericRating,
+      comment: trimmedComment.slice(0, 1500),
+      photoUrl: photoUrl || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [newReview, ...list];
+    await setSetting('customerReviews', updated, reviewsPath);
+    res.json({ success: true, review: newReview, reviews: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

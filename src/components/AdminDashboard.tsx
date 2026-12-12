@@ -3,6 +3,7 @@ import { useStore, Game } from '../context/StoreContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { LogOut, Plus, Trash2, Edit2, Copy, X, RefreshCw, Image as ImageIcon, Upload, ChevronLeft, ChevronRight, ShieldCheck, Clock, Layers, Gamepad2, Database, Package, Search, MessageCircle, CheckCircle, Repeat, GripVertical, ExternalLink, Star, Monitor, ArrowUpToLine, ArrowDownToLine, List } from 'lucide-react';
 import { getGameCoverUrl } from '../utils/image';
+import { BrandMark } from './BrandLogo';
 
 // FIXED: Dynamically load the API URL from Vercel Environment Variables
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://store-vault-backend.onrender.com';
@@ -721,12 +722,10 @@ export default function AdminDashboard() {
 
         <div className="flex flex-col md:flex-row justify-between items-center bg-[#FCFBF6]/80 backdrop-blur-md border border-[#E5E7EB] p-6 rounded-2xl shadow-xl gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#E5E7EB] to-[#D1D5DB] border border-[#D1D5DB]/50 flex items-center justify-center text-gray-900 shadow-lg">
-              <Database className="w-6 h-6" />
-            </div>
+            <BrandMark variant="badge" className="w-12 h-12 shrink-0 shadow-sm" />
             <div>
               <h1 className="text-2xl font-black tracking-wider uppercase text-gray-900">Admin Management Hub</h1>
-              <p className="text-[#4B5563] text-xs font-semibold tracking-wide mt-0.5">Trust Vault Control Center</p>
+              <p className="text-[#4B5563] text-xs font-semibold tracking-wide mt-0.5">Gamers Paradise Control Center</p>
             </div>
           </div>
           <div className="flex items-center gap-3">

@@ -1,9 +1,23 @@
-import { motion } from 'motion/react';
-import { useStore, isPlayStationPlatform } from '../context/StoreContext';
-import { getGameCoverUrl } from '../utils/image';
-import { ArrowLeft, ShoppingCart, Clock, Check, Star, ShieldCheck, Gamepad2, Minus, Plus, X, Info } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
+import { useStore } from '../context/StoreContext';
+import { FALLBACK_COVER_SVG, buildWhatsAppOrderUrl, getGameCoverUrl } from '../utils/image';
+import { normalizeGameKey, stripPlatformSuffix } from '../utils/sheetAvailability';
+import {
+  ArrowLeft,
+  ShoppingCart,
+  Clock,
+  Check,
+  Star,
+  ShieldCheck,
+  X,
+  Info,
+  MessageCircle,
+  Play,
+  ChevronDown,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { apiFetch } from '../utils/api';
+import GameCoverImage from './GameCoverImage';
 import PlatformTags from './PlatformTags';
 
 interface GameDetailsViewProps {
@@ -11,86 +25,110 @@ interface GameDetailsViewProps {
 }
 
 export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
-  const { catalog, addToCart, cart, setSelectedCategory, selectedCategory, platformFilter, catalogLoaded } = useStore();
-  const game = catalog.find(g => g.title === gameTitle);
-  
-  const isAvailablePC = game?.categories?.some(c => c.includes('PC')) || false;
-  const isAvailablePS = game?.categories?.some(c => c.includes('PS')) || false;
+  const {
+    catalog,
+    addToCart,
+    cart,
+    setSelectedCategory,
+    catalogLoaded,
+    setPlayingTrailerUrl,
+  } = useStore();
 
-  const [activePlatform, setActivePlatform] = useState<'PC' | 'PS'>(() => {
-    if (isPlayStationPlatform(platformFilter) && isAvailablePS) return 'PS';
-    if (platformFilter === 'PC' && isAvailablePC) return 'PC';
-    return isAvailablePS ? 'PS' : 'PC';
-  });
+  const game = useMemo(() => {
+    const cleanReqKey = normalizeGameKey(stripPlatformSuffix(gameTitle));
+    return (
+      catalog.find((g) => g.title === gameTitle) ||
+      catalog.find((g) => normalizeGameKey(g.title) === cleanReqKey)
+    );
+  }, [catalog, gameTitle]);
 
-  const isPSMode = activePlatform === 'PS';
-  const defaultIdx = isPSMode && game?.variants && game.variants.length > 0 ? 0 : -1;
-  const [selectedVariantIndex, setSelectedVariantIndex] = useState<number>(defaultIdx);
-  const [rentMonths, setRentMonths] = useState<number>(1);
+  const hasPS5 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS5'));
+  const hasPS4 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS4'));
+
+  const [selectedConsole, setSelectedConsole] = useState<'PS5' | 'PS4'>(hasPS5 ? 'PS5' : 'PS4');
+  const [rentAccessType, setRentAccessType] = useState<'primary' | 'secondary'>('primary');
+  const [rentMonths, setRentMonths] = useState<1 | 2 | 3>(1);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [infoVariant, setInfoVariant] = useState<string | null>(null);
-  
+  const [infoVariant, setInfoVariant] = useState<'primary' | 'secondary' | null>(null);
+  const [isAboutExpanded, setIsAboutExpanded] = useState(false);
+  const [mobileSectionTab, setMobileSectionTab] = useState<'about' | 'gallery' | 'similar'>('about');
+
   const [steamScreenshots, setSteamScreenshots] = useState<string[]>([]);
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://store-vault-backend.onrender.com';
+  const [steamSummary, setSteamSummary] = useState<string>('');
+  const [steamStorePrice, setSteamStorePrice] = useState<string>('');
+  const [steamHeaderImage, setSteamHeaderImage] = useState<string>('');
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    // Auto-detect platform again if game changes
-    let newPlat: 'PC' | 'PS' = isAvailablePS ? 'PS' : 'PC';
-    if (isPlayStationPlatform(platformFilter) && isAvailablePS) newPlat = 'PS';
-    if (platformFilter === 'PC' && isAvailablePC) newPlat = 'PC';
-    
-    setActivePlatform(newPlat);
-    setSelectedVariantIndex(newPlat === 'PS' && game?.variants && game.variants.length > 0 ? 0 : -1);
+    setSelectedConsole(hasPS5 ? 'PS5' : 'PS4');
+    setRentAccessType('primary');
     setRentMonths(1);
-    setSteamScreenshots([]); // reset on game change
+    setSelectedImage(null);
+    setIsAboutExpanded(false);
+    setMobileSectionTab('about');
+    setSteamScreenshots([]);
+    setSteamSummary('');
+    setSteamStorePrice('');
+    setSteamHeaderImage('');
 
-    // Fetch screenshots dynamically if missing
-    if (gameTitle && (!game?.screenshots || game.screenshots.length === 0)) {
-      const fetchScreenshots = async () => {
+    if (gameTitle) {
+      const lookupName = stripPlatformSuffix(gameTitle) || gameTitle;
+      const fetchSteamDetails = async () => {
         try {
-          const searchRes = await fetch(`${API_BASE_URL}/api/games/search?q=${encodeURIComponent(gameTitle)}`);
+          const searchRes = await apiFetch(
+            `/api/games/search?q=${encodeURIComponent(lookupName)}`
+          );
           const searchData = await searchRes.json();
           if (searchData.games && searchData.games.length > 0) {
             const appId = searchData.games[0].steam_app_id;
-            const detailsRes = await fetch(`${API_BASE_URL}/api/games/details/${appId}`);
+            const detailsRes = await apiFetch(`/api/games/details/${appId}`);
             const details = await detailsRes.json();
-            if (details && details.screenshots) {
-              setSteamScreenshots(details.screenshots.map((s: any) => s.path_full));
+            if (details) {
+              if (Array.isArray(details.screenshots)) {
+                setSteamScreenshots(details.screenshots.map((s: any) => s.path_full));
+              }
+              if (details.short_description) {
+                setSteamSummary(details.short_description);
+              }
+              if (details.header_image) {
+                setSteamHeaderImage(details.header_image);
+              }
+              if (details.price_overview?.final_formatted) {
+                setSteamStorePrice(details.price_overview.final_formatted);
+              }
             }
           }
-        } catch (err) {
-          console.error("Failed to fetch steam screenshots", err);
+        } catch {
+          // Graceful fallback if backend isn't running
         }
       };
-      fetchScreenshots();
+      fetchSteamDetails();
     }
-  }, [gameTitle, platformFilter, isAvailablePC, isAvailablePS, game?.variants, game?.screenshots, API_BASE_URL]);
+  }, [gameTitle, hasPS5]);
+
+  const similarGames = useMemo(() => {
+    if (!game) return [];
+    const genreLower = (game.genre || '').toLowerCase();
+    const firstWord = game.title.split(/\s+/)[0]?.toLowerCase() || '';
+    const pool = catalog.filter((g) => !g.categories?.some((c) => c.toLowerCase() === 'bundles') && g.categories?.some((c) => String(c).toUpperCase().includes('PS')));
+    return pool
+      .filter((g) => g.title !== game.title)
+      .map((g) => {
+        let score = 0;
+        if (genreLower && g.genre && g.genre.toLowerCase() === genreLower) score += 4;
+        if (firstWord.length > 3 && g.title.toLowerCase().includes(firstWord)) score += 3;
+        if (g.categories?.some((c) => game.categories?.includes(c) && c !== 'Store')) score += 1;
+        return { game: g, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5)
+      .map((item) => item.game);
+  }, [game, catalog]);
 
   if (!catalogLoaded && !game) {
     return (
       <div className="relative w-full pb-24 animate-pulse">
-        {/* Back Button Skeleton */}
-        <div className="absolute top-4 left-4 z-50">
-          <div className="w-32 h-10 bg-[#FCFBF6] rounded-full border border-[#E5E7EB]"></div>
-        </div>
-        {/* Hero Banner Skeleton */}
-        <div className="relative w-full h-[50vh] min-h-[400px] md:h-[60vh] rounded-b-[3rem] overflow-hidden shadow-2xl bg-[#F5F4EE]">
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-[shimmer_1.5s_infinite]" />
-          <div className="absolute bottom-0 left-0 w-full p-6 md:p-12 lg:p-16 flex flex-col items-start z-10 space-y-4">
-             <div className="w-24 h-6 bg-[#E5E7EB] rounded-md"></div>
-             <div className="w-2/3 md:w-1/2 h-12 md:h-16 bg-[#FCFBF6] rounded-xl border border-[#E5E7EB]"></div>
-             <div className="w-1/3 h-6 bg-[#E5E7EB] rounded-md"></div>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8 p-4 sm:p-6 lg:p-8 -mt-16 md:-mt-24 relative z-20">
-          <div className="lg:col-span-2 space-y-6">
-             <div className="h-[200px] bg-[#FCFBF6] rounded-3xl border border-[#E5E7EB]"></div>
-          </div>
-          <div className="lg:col-span-1 space-y-6">
-             <div className="h-[400px] bg-[#FCFBF6] rounded-3xl border border-[#E5E7EB]"></div>
-          </div>
-        </div>
+        <div className="relative w-full h-[50vh] min-h-[400px] md:h-[60vh] rounded-b-[3rem] overflow-hidden shadow-2xl bg-[#F5F4EE]" />
       </div>
     );
   }
@@ -98,339 +136,510 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   if (!game) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#4B5563]">
-        <h2 className="text-2xl font-black text-gray-900 uppercase tracking-wider mb-2">Game Not Found</h2>
+        <h2 className="text-2xl font-black text-gray-900 uppercase tracking-wider mb-2">
+          Game Not Found
+        </h2>
         <p>The requested game could not be found in our catalog.</p>
-        <button 
-          onClick={() => setSelectedCategory('Store')}
+        <button
+          onClick={() => setSelectedCategory('Shop Games')}
           className="mt-6 px-6 py-2 rounded-full bg-[#E5E7EB] hover:bg-[#D1D5DB] text-gray-900 font-bold transition-colors cursor-pointer"
         >
-          Return to Store
+          Browse Shop Games
         </button>
       </div>
     );
   }
 
-  const activeVariant = selectedVariantIndex >= 0 && game.variants ? game.variants[selectedVariantIndex] : null;
-  const displayPrice = activeVariant ? activeVariant.price : game.price;
-  const displayOriginalPrice = activeVariant ? activeVariant.originalPrice : (game.onSale ? game.originalPrice : undefined);
-  
-  const gameToAdd = activeVariant 
-    ? { ...game, title: `${game.title} - ${activeVariant.name}`, price: activeVariant.price, originalPrice: activeVariant.originalPrice }
-    : game;
+  const displayScreenshots =
+    game.screenshots && game.screenshots.length > 0 ? game.screenshots : steamScreenshots;
+  const coverUrl =
+    selectedImage ||
+    game.horizontalCoverUrl ||
+    (displayScreenshots.length > 0
+      ? displayScreenshots[0]
+      : game.customCoverUrl || steamHeaderImage || getGameCoverUrl(game.title));
 
-  const displayScreenshots = game.screenshots?.length ? game.screenshots : steamScreenshots;
-  const coverUrl = selectedImage || game.horizontalCoverUrl || (displayScreenshots.length > 0 ? displayScreenshots[0] : (game.customCoverUrl || getGameCoverUrl(game.title)));
-  const inCartPermanent = cart.some(item => item.title === gameToAdd.title && item.purchaseType === 'permanent');
-  const inCartRent = cart.some(item => item.title === gameToAdd.title && item.purchaseType === 'rent');
+  // Derive Primary & Secondary monthly prices from our database game variants/rentPrice/price
+  const parseNum = (val?: string) => parseInt((val || '').replace(/[^0-9]/g, ''), 10) || 0;
+  const primaryVariantPrice = parseNum(
+    game.variants?.find((v) => v.name.toLowerCase().includes('primary'))?.price
+  );
+  const secondaryVariantPrice = parseNum(
+    game.variants?.find((v) => v.name.toLowerCase().includes('secondary'))?.price
+  );
+  const fallbackBase = parseNum(game.rentPrice) || parseNum(game.price) || 299;
+  const primaryMonthlyPrice = primaryVariantPrice || fallbackBase;
+  const secondaryMonthlyPrice = secondaryVariantPrice || parseNum(game.rentPrice) || fallbackBase;
 
-  const baseRentPrice = parseInt(game.rentPrice?.replace(/[^0-9]/g, '') || '0');
-  const calculatedRentPrice = `${baseRentPrice * rentMonths}Rs`;
-  const rentGameToAdd = { ...game, rentPeriod: `${rentMonths} Month${rentMonths > 1 ? 's' : ''}`, rentPrice: calculatedRentPrice };
+  const activeMonthlyPrice =
+    rentAccessType === 'primary' ? primaryMonthlyPrice : secondaryMonthlyPrice;
+  const totalRentPrice = activeMonthlyPrice * rentMonths;
+  const accessLabel = rentAccessType === 'primary' ? 'Primary' : 'Secondary';
+  const periodLabel = `${rentMonths} Month${rentMonths > 1 ? 's' : ''}`;
+  const cartItemTitle = `${game.title} (${selectedConsole} ${accessLabel} - ${periodLabel})`;
+  const inCart = cart.some((item) => item.title === cartItemTitle);
+
+  const officialStorePrice =
+    game.officialStorePrice || game.originalPrice || steamStorePrice || '';
+
+  const rentGameToAdd = {
+    ...game,
+    title: cartItemTitle,
+    price: `${totalRentPrice}Rs`,
+    rentPrice: `${totalRentPrice}Rs`,
+    rentPeriod: periodLabel,
+    categories: Array.from(new Set([...(game.categories || []), selectedConsole])),
+  };
+
+  const whatsappUrl = buildWhatsAppOrderUrl(
+    `Hi! I want to rent *${game.title}*\n• Console: ${selectedConsole}\n• Access: ${accessLabel}\n• Duration: ${periodLabel}\n• Price: ₹${totalRentPrice}`
+  );
 
   return (
-    <div className="relative w-full pb-24">
+    <div className="relative w-full pb-10 sm:pb-20">
       {/* Back Button */}
-      <div className="absolute top-4 left-4 z-50">
-        <button 
-          onClick={() => setSelectedCategory('Store')}
-          className="flex items-center gap-2 bg-[#F5F4EE]/80 backdrop-blur-md border border-[#E5E7EB] text-[#1F2937] hover:text-gray-900 px-4 py-2 rounded-full font-bold text-xs uppercase tracking-wider transition-all hover:bg-[#E5E7EB] shadow-lg"
+      <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-50">
+        <button
+          onClick={() => setSelectedCategory('Shop Games')}
+          className="flex items-center gap-1.5 bg-[#F5F4EE]/90 backdrop-blur-md border border-[#E5E7EB] text-[#1F2937] hover:text-gray-900 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all hover:bg-[#E5E7EB] shadow-md cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Store
+          <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Back
         </button>
       </div>
 
       {/* Hero Banner */}
-      <div className="relative w-full h-[50vh] min-h-[400px] md:h-[60vh] rounded-b-[3rem] overflow-hidden shadow-2xl">
-        <div 
+      <div className="relative w-full h-[210px] sm:h-[380px] md:h-[55vh] rounded-b-2xl sm:rounded-b-[3rem] overflow-hidden shadow-lg sm:shadow-2xl">
+        <div
           className="absolute inset-0 bg-cover bg-center saturate-[1.2] transform hover:scale-105 transition-transform duration-1000 ease-out"
-          style={{ backgroundImage: `url('${coverUrl}')` }}
+          style={{ backgroundImage: `url('${coverUrl}'), url('${FALLBACK_COVER_SVG}')` }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-transparent to-transparent" />
-        
-        {/* Content over banner */}
-        <div className="absolute bottom-0 left-0 w-full p-6 md:p-12 lg:p-16 flex flex-col items-start z-10">
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
+
+        <div className="absolute bottom-0 left-0 w-full p-4 sm:p-10 lg:p-14 flex flex-col items-start z-10">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-wrap gap-2 mb-4 items-center"
+            className="flex flex-wrap gap-1.5 sm:gap-2 mb-1.5 sm:mb-3 items-center"
           >
-            <PlatformTags platforms={game.categories} tagColors={game.tagColors} className="flex gap-1.5 z-20 relative" />
-            
-            {game.categories?.filter(cat => !['PC', 'STEAM', 'PS', 'PS4', 'PS5', 'XBOX'].includes(cat.toUpperCase())).map(cat => (
-              <span key={cat} className="px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-wider bg-black/50 backdrop-blur border border-white/20 text-white rounded-full shadow-sm">
-                {cat}
-              </span>
-            ))}
+            <PlatformTags
+              platforms={game.categories}
+              tagColors={game.tagColors}
+              className="flex gap-1.5 z-20 relative"
+            />
             {game.genre && (
-              <span className="px-3 py-1 text-[10px] sm:text-xs font-black uppercase tracking-wider bg-blue-500/80 backdrop-blur border border-blue-400/50 text-white rounded-full shadow-sm">
+              <span className="hidden sm:inline-block px-3 py-1 text-xs font-black uppercase tracking-wider bg-blue-500/80 backdrop-blur border border-blue-400/50 text-white rounded-full shadow-sm">
                 {game.genre}
               </span>
             )}
           </motion.div>
-          
-          <motion.h1 
-            initial={{ opacity: 0, y: 20 }}
+
+          <motion.h1
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white uppercase tracking-tight leading-none mb-2 drop-shadow-lg"
+            transition={{ delay: 0.08 }}
+            className="text-xl sm:text-5xl md:text-6xl font-black text-white uppercase tracking-tight leading-tight mb-1.5 sm:mb-2 drop-shadow-lg line-clamp-2"
           >
             {game.title}
           </motion.h1>
 
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="flex items-center gap-2 mt-2 drop-shadow-lg"
+            transition={{ delay: 0.15 }}
+            className="flex flex-wrap items-center gap-3 mt-1 drop-shadow-lg"
           >
-            {[1,2,3,4,5].map(i => <Star key={i} className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" fill="currentColor" />)}
-            <span className="text-xs sm:text-sm text-amber-400 font-black ml-1">MASTERPIECE</span>
+            <div className="hidden sm:flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <Star key={i} className="w-5 h-5 text-amber-400" fill="currentColor" />
+              ))}
+              <span className="text-sm text-amber-400 font-black ml-1">
+                MASTERPIECE
+              </span>
+            </div>
+            {game.trailer && (
+              <button
+                onClick={() => setPlayingTrailerUrl(game.trailer!)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur border border-white/25 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+              >
+                <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="currentColor" />
+                <span>Trailer</span>
+              </button>
+            )}
           </motion.div>
         </div>
       </div>
 
-      {/* Main Info Section */}
-      <div className="px-4 sm:px-6 lg:px-12 xl:px-16 mt-8 md:mt-12 grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-12 relative z-20">
-        
-        {/* Left Column: Description & Media */}
-        <div className="lg:col-span-2 space-y-8">
-          {/* Screenshots Gallery */}
-          {displayScreenshots && displayScreenshots.length > 0 && (
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
-              className="mb-8"
-            >
-              <h2 className="text-xl font-black text-gray-900 uppercase tracking-wider mb-4 px-2">Gallery</h2>
-              <div className="flex overflow-x-auto gap-4 pb-4 snap-x snap-mandatory custom-scrollbar">
-                {displayScreenshots.map((src, idx) => (
-                  <img 
-                    key={idx} 
-                    src={src} 
-                    alt={`Screenshot ${idx}`} 
-                    onClick={() => setSelectedImage(src)} 
-                    className="h-40 md:h-56 w-auto rounded-xl snap-center border border-[#E5E7EB] shadow-lg object-cover cursor-pointer hover:opacity-80 transition-opacity" 
-                  />
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="bg-[#FCFBF6] border border-[#E5E7EB] p-6 sm:p-8 rounded-3xl shadow-xl"
-          >
-            <h2 className="text-xl font-black text-gray-900 uppercase tracking-wider mb-4 border-b border-[#E5E7EB] pb-4 flex items-center gap-2">
-              About This Game
-            </h2>
-            <div 
-              className="text-[#4B5563] text-sm sm:text-base leading-relaxed font-medium prose prose-invert max-w-none prose-p:mb-4 prose-a:text-blue-400 prose-ul:list-disc prose-ul:pl-4 prose-strong:text-gray-900"
-              dangerouslySetInnerHTML={{ __html: game.description || `Experience the epic journey of ${game.title}. Dive into stunning graphics, intense gameplay, and an unforgettable story. This is a must-play title for any serious gamer.` }}
-            />
-          </motion.div>
-
-
-
-
-        </div>
-
-        {/* Right Column: Purchasing Panel */}
-        <div className="space-y-6">
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
+      {/* Main Content: Purchasing Panel First on Mobile */}
+      <div className="px-3 sm:px-6 lg:px-12 xl:px-16 mt-4 sm:mt-8 md:mt-12 grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-8 md:gap-12 relative z-20">
+        {/* Purchasing Column (First on Mobile, Right on Desktop) */}
+        <div className="order-1 lg:order-2 space-y-3 sm:space-y-6">
+          <motion.div
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-            className="bg-gradient-to-b from-[#FCFBF6] to-[#F5F4EE] border border-[#E5E7EB] p-6 sm:p-8 rounded-3xl shadow-[0_0_40px_rgba(0,0,0,0.5)] sticky top-[100px]"
+            transition={{ delay: 0.15 }}
+            className="bg-gradient-to-b from-[#FCFBF6] to-[#F5F4EE] border border-[#E5E7EB] p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg lg:sticky lg:top-[100px] space-y-3.5 sm:space-y-6"
           >
-
-            {/* Platform Toggle */}
-            {isAvailablePC && isAvailablePS && (
-              <div className="mb-6 flex p-1 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
-                <button
-                  onClick={() => { setActivePlatform('PS'); setSelectedVariantIndex(game.variants && game.variants.length > 0 ? 0 : -1); }}
-                  className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
-                    isPSMode ? 'bg-[#E5E7EB] text-gray-900 shadow-md' : 'text-[#4B5563] hover:text-[#1F2937]'
-                  }`}
-                >
-                  PlayStation Version
-                </button>
-                <button
-                  onClick={() => { setActivePlatform('PC'); setSelectedVariantIndex(-1); }}
-                  className={`flex-1 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
-                    !isPSMode ? 'bg-[#E5E7EB] text-gray-900 shadow-md' : 'text-[#4B5563] hover:text-[#1F2937]'
-                  }`}
-                >
-                  PC Version
-                </button>
-              </div>
-            )}
-
-            {/* Edition / Variant Selection */}
-            {isPSMode && game.variants && game.variants.length > 0 && (
-              <div className="mb-6 space-y-2">
-                <h3 className="text-[11px] font-black text-[#4B5563] uppercase tracking-widest mb-3">Select Edition</h3>
-                
-                {game.variants.map((variant, idx) => (
+            {/* Console Selector */}
+            {hasPS5 && hasPS4 && (
+              <div className="flex p-1 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
+                {(['PS5', 'PS4'] as const).map((plat) => (
                   <button
-                    key={idx}
-                    onClick={() => setSelectedVariantIndex(idx)}
-                    className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
-                      selectedVariantIndex === idx 
-                        ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-md' 
-                        : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
+                    key={plat}
+                    type="button"
+                    onClick={() => setSelectedConsole(plat)}
+                    className={`flex-1 py-1.5 sm:py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                      selectedConsole === plat
+                        ? 'bg-[#E5E7EB] text-gray-900 shadow-sm'
+                        : 'text-[#4B5563] hover:text-[#1F2937]'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-3 h-3 rounded-full border-2 flex items-center justify-center shrink-0 ${selectedVariantIndex === idx ? 'border-emerald-400' : 'border-[#D1D5DB]'}`}>
-                        {selectedVariantIndex === idx && <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />}
-                      </div>
-                      <span className={`text-xs font-bold uppercase tracking-wider ${selectedVariantIndex === idx ? 'text-gray-900' : 'text-[#1F2937]'}`}>{variant.name}</span>
-                      <div 
-                        onClick={(e) => { e.stopPropagation(); setInfoVariant(variant.name); }} 
-                        className="text-[#4B5563] hover:text-gray-900 bg-[#E5E7EB] hover:bg-[#D1D5DB] rounded-full transition-all p-1.5 ml-2 cursor-pointer shadow-sm flex items-center justify-center"
-                        title="What does this mean?"
-                      >
-                        <Info className="w-4 h-4" />
-                      </div>
-                    </div>
-                    <span className="text-sm font-black text-gray-900 shrink-0">{variant.price}</span>
+                    {plat}
                   </button>
                 ))}
               </div>
             )}
 
-            {/* Permanent Purchase */}
-            <div className="mb-8">
-              <div className="flex justify-between items-end mb-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="text-sm font-black text-[#4B5563] uppercase tracking-widest">Buy Permanent</h3>
-                    <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-widest border ${
-                      isPSMode 
-                        ? 'bg-blue-50 text-blue-600 border-blue-200 shadow-sm' 
-                        : 'bg-stone-100 text-stone-600 border-stone-200 shadow-sm'
-                    }`}>
-                      {isPSMode ? 'PlayStation' : 'PC'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {displayOriginalPrice && (
-                      <span className="text-sm font-bold text-red-400 line-through decoration-red-400/50">{displayOriginalPrice}</span>
-                    )}
-                    <span className="text-4xl font-black text-gray-900">{displayPrice}</span>
-                  </div>
-                </div>
-                {game.onSale && selectedVariantIndex === -1 && (
-                  <span className="bg-red-500/20 text-red-400 text-[10px] font-black px-2 py-1 rounded-md uppercase tracking-wider border border-red-500/50">
-                    Discount
-                  </span>
-                )}
-              </div>
-              
-              <button
-                onClick={() => !inCartPermanent && addToCart(gameToAdd, 'permanent')}
-                disabled={inCartPermanent}
-                className={`w-full py-4 px-6 rounded-2xl font-black text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg ${
-                  inCartPermanent 
-                    ? 'bg-gray-200 text-gray-500 border border-transparent cursor-default shadow-inner'
-                    : 'bg-gray-900 hover:bg-gray-800 text-white border border-transparent hover:scale-[1.02] active:scale-95 cursor-pointer'
-                }`}
-              >
-                {inCartPermanent ? <Check className="w-5 h-5" /> : <ShoppingCart className="w-5 h-5" />}
-                {inCartPermanent ? 'In Cart (Permanent)' : 'Add To Cart'}
-              </button>
-            </div>
+            {/* 1. Primary vs Secondary Access */}
+            <div className="space-y-2">
+              <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                Select Access Type
+              </h3>
 
-            {/* Rental Purchase (If Available) */}
-            {isPSMode && game.isRentable && game.rentPrice && (
-              <div className="border-t border-[#E5E7EB] pt-8">
-                <div className="flex justify-between items-end mb-4">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-sm font-black text-blue-300 uppercase tracking-widest flex items-center gap-1">
-                        <Clock className="w-4 h-4" /> Secondary access - 30 days
-                      </h3>
-                      <span className={`text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-widest border ${
-                        isPSMode 
-                          ? 'bg-blue-50 text-blue-600 border-blue-200 shadow-sm' 
-                          : 'bg-stone-100 text-stone-600 border-stone-200 shadow-sm'
-                      }`}>
-                        {isPSMode ? 'PlayStation' : 'PC'}
-                      </span>
-                    </div>
-                    <div className="flex items-baseline gap-1 mb-4">
-                      <span className="text-3xl font-black text-gray-900">{game.rentPrice}</span>
-                      <span className="text-xs font-bold text-[#4B5563] uppercase">/ 1 Month</span>
-                    </div>
-                  </div>
-                </div>
-                
-                <button
-                  onClick={() => !inCartRent && addToCart(rentGameToAdd, 'rent')}
-                  disabled={inCartRent}
-                  className={`w-full py-4 px-6 rounded-2xl font-black text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg ${
-                    inCartRent 
-                      ? 'bg-gray-200 text-gray-500 border border-transparent cursor-default shadow-inner'
-                      : 'bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-900 hover:scale-[1.02] active:scale-95 cursor-pointer'
+              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                {/* Primary Option */}
+                <div
+                  onClick={() => setRentAccessType('primary')}
+                  className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    rentAccessType === 'primary'
+                      ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
+                      : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
                   }`}
                 >
-                  {inCartRent ? <Check className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
-                  {inCartRent ? 'In Cart (30 Days)' : 'Secondary Access - 30 Days'}
-                </button>
-                <p className="text-center mt-3 text-[10px] text-[#9CA3AF] uppercase font-bold tracking-wider">
-                  Digital Delivery • Secure Access
-                </p>
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div
+                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        rentAccessType === 'primary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+                      }`}
+                    >
+                      {rentAccessType === 'primary' && (
+                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
+                        Primary
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInfoVariant('primary');
+                        }}
+                        className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
+                        title="What is Primary Access?"
+                      >
+                        <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
+                    ₹{primaryMonthlyPrice}
+                  </span>
+                </div>
+
+                {/* Secondary Option */}
+                <div
+                  onClick={() => setRentAccessType('secondary')}
+                  className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    rentAccessType === 'secondary'
+                      ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
+                      : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div
+                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        rentAccessType === 'secondary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+                      }`}
+                    >
+                      {rentAccessType === 'secondary' && (
+                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
+                        Secondary
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInfoVariant('secondary');
+                        }}
+                        className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
+                        title="What is Secondary Access?"
+                      >
+                        <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
+                    ₹{secondaryMonthlyPrice}
+                  </span>
+                </div>
               </div>
-            )}
+            </div>
+
+            {/* 2. Duration Selection (1 Month, 2 Months, 3 Months Rent) */}
+            <div className="space-y-1.5 sm:space-y-2.5">
+              <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                Rent Duration
+              </h3>
+              <div className="grid grid-cols-3 gap-2">
+                {([1, 2, 3] as const).map((months) => {
+                  const priceForMonths = activeMonthlyPrice * months;
+                  const active = rentMonths === months;
+                  return (
+                    <button
+                      key={months}
+                      type="button"
+                      onClick={() => setRentMonths(months)}
+                      className={`py-2 px-1.5 sm:py-2.5 sm:px-2 rounded-xl border text-center transition-all cursor-pointer ${
+                        active
+                          ? 'bg-gray-900 text-white border-gray-900 shadow-md'
+                          : 'bg-[#FCFBF6] text-gray-900 border-[#E5E7EB] hover:border-[#D1D5DB]'
+                      }`}
+                    >
+                      <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider opacity-80">
+                        {months} Mo{months > 1 ? 's' : ''}
+                      </div>
+                      <div className="text-xs sm:text-sm font-black mt-0.5">₹{priceForMonths}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Price & Official Store Price + Buttons */}
+            <div className="pt-2.5 border-t border-[#E5E7EB] space-y-2.5 sm:space-y-3">
+              <div className="flex justify-between items-end">
+                <div>
+                  <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
+                    <h3 className="text-[10px] sm:text-xs font-black text-[#4B5563] uppercase tracking-widest">
+                      {accessLabel} • {periodLabel}
+                    </h3>
+                    <span className="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-widest border bg-blue-50 text-blue-600 border-blue-200">
+                      {selectedConsole}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl sm:text-4xl font-black text-gray-900">₹{totalRentPrice}</span>
+                    {officialStorePrice && (
+                      <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
+                        Store: {officialStorePrice}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
+                <button
+                  onClick={() => !inCart && addToCart(rentGameToAdd, 'rent')}
+                  disabled={inCart}
+                  className={`w-full py-3 sm:py-4 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md sm:shadow-lg ${
+                    inCart
+                      ? 'bg-gray-200 text-gray-500 border border-transparent cursor-default shadow-inner'
+                      : 'bg-gray-900 hover:bg-gray-800 text-white border border-transparent hover:scale-[1.02] active:scale-95 cursor-pointer'
+                  }`}
+                >
+                  {inCart ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />}
+                  <span>{inCart ? 'In Cart' : 'Add To Cart'}</span>
+                </button>
+
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 sm:py-3.5 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md bg-[#25D366] hover:bg-[#128C7E] text-white"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span className="sm:hidden">WhatsApp</span>
+                  <span className="hidden sm:inline">Order on WhatsApp</span>
+                </a>
+              </div>
+
+              <p className="hidden sm:block text-center text-[10px] text-[#9CA3AF] uppercase font-bold tracking-wider">
+                Digital Delivery • Secure Access
+              </p>
+            </div>
           </motion.div>
 
-          {/* System Requirements */}
-          {!isPSMode && (game.sysReqMinimum || game.sysReqRecommended) && (
-            <motion.div 
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.35 }}
-              className="bg-[#FCFBF6] border border-[#E5E7EB] p-6 sm:p-8 rounded-3xl shadow-xl"
+          {/* Trust Badges (Compact Strip on Mobile) */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+            <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 flex items-center sm:flex-col justify-center text-center gap-2 shadow-sm">
+              <ShieldCheck className="w-4 h-4 sm:w-8 sm:h-8 text-green-500 shrink-0" />
+              <span className="text-[10px] font-black uppercase text-[#1F2937] tracking-wider">
+                Secure Delivery
+              </span>
+            </div>
+            <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 flex items-center sm:flex-col justify-center text-center gap-2 shadow-sm">
+              <Star className="w-4 h-4 sm:w-8 sm:h-8 text-amber-500 shrink-0" />
+              <span className="text-[10px] font-black uppercase text-[#1F2937] tracking-wider">
+                Top Rated
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Left/Bottom Column: Mobile App Tabs + Desktop Full View */}
+        <div className="order-2 lg:order-1 lg:col-span-2 space-y-4 sm:space-y-8">
+          {/* Mobile Section Switcher Tabs */}
+          <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm">
+            <button
+              type="button"
+              onClick={() => setMobileSectionTab('about')}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                mobileSectionTab === 'about' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
+              }`}
             >
-              <h2 className="text-sm font-black text-[#4B5563] uppercase tracking-widest mb-4 border-b border-[#E5E7EB] pb-4 flex items-center gap-2">
-                System Requirements
+              About
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileSectionTab('gallery')}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                mobileSectionTab === 'gallery' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
+              }`}
+            >
+              Photos {displayScreenshots.length > 0 ? `(${displayScreenshots.length})` : ''}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileSectionTab('similar')}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                mobileSectionTab === 'similar' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
+              }`}
+            >
+              Similar
+            </button>
+          </div>
+
+          {/* Gallery */}
+          {displayScreenshots && displayScreenshots.length > 0 && (
+            <div className={`${mobileSectionTab === 'gallery' ? 'block' : 'hidden lg:block'}`}>
+              <h2 className="hidden lg:block text-xl font-black text-gray-900 uppercase tracking-wider mb-4 px-2">
+                Gallery
               </h2>
-              <div className="grid grid-cols-1 gap-4 text-[#4B5563] text-sm">
-                {game.sysReqMinimum && (
-                  <div dangerouslySetInnerHTML={{ __html: game.sysReqMinimum }} className="prose prose-invert max-w-none prose-strong:text-gray-900 prose-ul:list-disc prose-ul:pl-4 text-xs" />
-                )}
-                {game.sysReqRecommended && (
-                  <div dangerouslySetInnerHTML={{ __html: game.sysReqRecommended }} className="prose prose-invert max-w-none prose-strong:text-gray-900 prose-ul:list-disc prose-ul:pl-4 text-xs" />
-                )}
+              <div className="flex overflow-x-auto gap-3 sm:gap-4 pb-2 sm:pb-4 snap-x snap-mandatory hide-scrollbar sm:custom-scrollbar">
+                {displayScreenshots.map((src, idx) => (
+                  <img
+                    key={idx}
+                    src={src}
+                    alt={`Screenshot ${idx + 1}`}
+                    onClick={() => setSelectedImage(src)}
+                    className="h-32 sm:h-40 md:h-56 w-auto rounded-xl snap-center border border-[#E5E7EB] shadow-md object-cover cursor-pointer hover:opacity-80 transition-opacity shrink-0"
+                  />
+                ))}
               </div>
-            </motion.div>
+            </div>
           )}
 
-          {/* Trust Badges */}
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-            className="grid grid-cols-2 gap-4"
+          {/* About This Game with Tight Mobile Clamp + Read More */}
+          <div
+            className={`${mobileSectionTab === 'about' ? 'block' : 'hidden lg:block'} bg-[#FCFBF6] border border-[#E5E7EB] p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-md sm:shadow-xl`}
           >
-            <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-gray-100 hover:border-gray-300 transition-colors shadow-lg">
-              <ShieldCheck className="w-8 h-8 text-green-500" />
-              <span className="text-[10px] font-black uppercase text-[#1F2937] tracking-wider">Secure Delivery</span>
-            </div>
-            <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-4 flex flex-col items-center justify-center text-center gap-2 hover:bg-gray-100 hover:border-gray-300 transition-colors shadow-lg">
-              <Star className="w-8 h-8 text-amber-500" />
-              <span className="text-[10px] font-black uppercase text-[#1F2937] tracking-wider">Top Rated</span>
-            </div>
-          </motion.div>
+            <h2 className="text-sm sm:text-xl font-black text-gray-900 uppercase tracking-wider mb-2.5 sm:mb-4 border-b border-[#E5E7EB] pb-2.5 sm:pb-4 flex items-center gap-2">
+              About This Game
+            </h2>
+            {(() => {
+              const aboutHtml =
+                game.description ||
+                steamSummary ||
+                `Experience the epic journey of ${game.title}. Rent with instant QR login in Primary or Secondary access.`;
+              const plainLen = aboutHtml.replace(/<[^>]*>?/gm, '').trim().length;
+              const isLong = plainLen > 150;
+
+              return (
+                <div>
+                  <div className={`relative ${isLong && !isAboutExpanded ? 'max-h-[110px] sm:max-h-[150px] overflow-hidden' : ''}`}>
+                    <div
+                      className="text-[#4B5563] text-xs sm:text-base leading-relaxed font-medium prose max-w-none prose-p:mb-3 sm:prose-p:mb-4 prose-a:text-blue-500 prose-ul:list-disc prose-ul:pl-4 prose-strong:text-gray-900"
+                      dangerouslySetInnerHTML={{ __html: aboutHtml }}
+                    />
+                    {isLong && !isAboutExpanded && (
+                      <div className="absolute inset-x-0 bottom-0 h-12 sm:h-14 bg-gradient-to-t from-[#FCFBF6] via-[#FCFBF6]/80 to-transparent pointer-events-none" />
+                    )}
+                  </div>
+
+                  {isLong && (
+                    <button
+                      type="button"
+                      onClick={() => setIsAboutExpanded((prev) => !prev)}
+                      className="mt-3 sm:mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-900 transition-colors cursor-pointer"
+                    >
+                      <span>{isAboutExpanded ? 'Show Less' : 'Read More'}</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                          isAboutExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
         </div>
-        
       </div>
-      
+
+      {/* More Games Like This (Shown under Similar tab on mobile, always on desktop) */}
+      {similarGames.length > 0 && (
+        <section className={`${mobileSectionTab === 'similar' ? 'block' : 'hidden lg:block'} px-3 sm:px-6 lg:px-12 xl:px-16 mt-5 lg:mt-14`}>
+          <div className="hidden lg:flex items-center gap-3 mb-6">
+            <div className="w-1.5 h-4 bg-[#D1D5DB] rounded-full" />
+            <h2 className="text-lg font-bold tracking-widest text-[#1F2937] uppercase">
+              More Games Like This
+            </h2>
+          </div>
+
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 hide-scrollbar md:grid md:grid-cols-5 md:gap-6 md:overflow-visible">
+            {similarGames.map((sim) => {
+              return (
+                <div
+                  key={sim.title}
+                  onClick={() => setSelectedCategory('Game: ' + sim.title)}
+                  className="w-[40vw] sm:w-[180px] md:w-auto shrink-0 snap-start bg-[#FCFBF6] border border-[#E5E7EB] hover:border-[#D1D5DB] rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all hover:-translate-y-1 hover:shadow-xl"
+                >
+                  <div className="relative aspect-[3/4] w-full bg-[#F5F4EE] overflow-hidden">
+                    <GameCoverImage
+                      title={sim.title}
+                      customCoverUrl={sim.customCoverUrl}
+                      className="w-full h-full object-cover"
+                    />
+                    <PlatformTags platforms={sim.categories} tagColors={sim.tagColors} />
+                  </div>
+                  <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between">
+                    <h3 className="text-[11px] sm:text-xs font-bold text-[#1F2937] uppercase truncate">
+                      {sim.title}
+                    </h3>
+                    <div className="mt-1.5 sm:mt-2 flex items-center justify-between">
+                      <span className="text-xs sm:text-sm font-black text-gray-900">
+                        {sim.rentPrice || sim.price}
+                      </span>
+                      <span className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-600">
+                        View →
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Variant Info Modal */}
       <AnimatePresence>
         {infoVariant && (
@@ -441,77 +650,76 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   );
 }
 
-const VariantInfoModal = ({ variant, onClose }: { variant: string, onClose: () => void }) => {
-  const getVariantDetails = () => {
-    const v = variant.toLowerCase();
-    if (v.includes('primary online')) {
-      return {
-        title: '🟢 Primary Online — Permanent',
+const VariantInfoModal = ({
+  variant,
+  onClose,
+}: {
+  variant: 'primary' | 'secondary';
+  onClose: () => void;
+}) => {
+  const isPrimary = variant === 'primary';
+  const details = isPrimary
+    ? {
+        title: 'Primary Access',
         points: [
-          'Permanent access to the game on your PS5.',
-          'Play the game from your main PSN account.',
-          'Online multiplayer is supported.',
-          'Trophies will be added to your own account.'
-        ]
-      };
-    }
-    if (v.includes('primary offline')) {
-      return {
-        title: '🔵 Primary Offline',
+          'Play the game directly from your own personal PSN account.',
+          'Online multiplayer is supported and trophies are saved on your own account.',
+          'Available in 1 Month, 2 Months, and 3 Months rental plans.',
+          'Follow the Primary Return steps (deactivate & delete user) when your rent ends.',
+        ],
+      }
+    : {
+        title: 'Secondary Access',
         points: [
-          'Play the game on your main PSN account.',
-          'Available in 30-day and Permanent options.',
-          'Designed for offline gameplay - Trophies will be added to your own account.',
-          'Have to completely turn off the internet until you finish the game.'
-        ]
+          'Play the game using the provided PSN account.',
+          'Lower monthly rental price compared to Primary Access.',
+          'Available in 1 Month, 2 Months, and 3 Months rental plans.',
+        ],
       };
-    }
-    if (v.includes('secondary')) {
-      return {
-        title: '🟣 Secondary Access',
-        points: [
-          'Play the game using the purchased PSN account.',
-          'Available for 1 Month or Permanent access.',
-          'Ideal for customers who don\'t need the game activated on their main PSN account.'
-        ]
-      };
-    }
-    
-    return {
-      title: variant,
-      points: ['Details for this edition will be provided after purchase.']
-    };
-  };
-
-  const details = getVariantDetails();
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-[#F5F4EE]/80 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <motion.div initial={{ opacity: 0, y: 20, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.95 }} className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 shadow-2xl w-full max-w-md relative z-10 max-h-[90vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute top-4 right-4 text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-1 border border-[#E5E7EB] transition-colors"><X className="w-5 h-5" /></button>
-        <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-4 border-b border-[#E5E7EB] pb-4 pr-6 leading-tight">{details.title}</h3>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="absolute inset-0 bg-[#F5F4EE]/80 backdrop-blur-sm cursor-pointer"
+        onClick={onClose}
+      />
+      <motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 20, scale: 0.95 }}
+        className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 shadow-2xl w-full max-w-md relative z-10 max-h-[90vh] overflow-y-auto"
+      >
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-1 border border-[#E5E7EB] transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+        <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-4 border-b border-[#E5E7EB] pb-4 pr-6 leading-tight">
+          {details.title}
+        </h3>
         <ul className="space-y-3 mb-6">
           {details.points.map((pt, i) => (
-            <li key={i} className="flex items-start gap-2.5 text-[13px] text-[#1F2937] leading-relaxed">
-              <span className="text-emerald-400 font-bold mt-0.5 shrink-0">•</span>
+            <li
+              key={i}
+              className="flex items-start gap-2.5 text-[13px] text-[#1F2937] leading-relaxed"
+            >
+              <span className="text-emerald-500 font-bold mt-0.5 shrink-0">•</span>
               <span>{pt}</span>
             </li>
           ))}
         </ul>
         <div className="bg-[#F5F4EE] p-5 rounded-2xl border border-[#E5E7EB]/80 shadow-inner">
           <p className="text-[11px] font-black text-red-400/90 uppercase tracking-widest flex items-center gap-1.5 mb-3 border-b border-[#E5E7EB]/50 pb-2">
-            📌 Important
+            Important
           </p>
           <ul className="space-y-1.5 text-[11px] sm:text-xs text-[#4B5563] list-disc pl-4 marker:text-[#9CA3AF]">
-            <li>Please read the access type carefully before purchasing.</li>
-            <li>Follow the provided activation/setup instructions.</li>
-            <li>Account details and access terms will be provided after purchase.</li>
-            <li><strong className="text-[#1F2937]">Do not change the account email, password, or security settings</strong> unless specifically instructed.</li>
+            <li>Please read the access type carefully before ordering.</li>
+            <li>Do not change the account email, password, or security settings.</li>
           </ul>
-          <div className="mt-4 pt-3 border-t border-[#E5E7EB]/50 text-[10px] sm:text-[11px] text-red-400/70 font-medium leading-relaxed italic">
-            • There are no refunds in case of mood change / don't want the product anymore / you have selected the wrong version or you didn't like the game.
-          </div>
         </div>
       </motion.div>
     </div>

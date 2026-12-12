@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, MessageCircle, Send } from 'lucide-react';
+import { X, MessageCircle } from 'lucide-react';
+import { STORE_COMMUNITY_URL } from '../utils/image';
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -10,7 +11,7 @@ export default function ContactModal({ isOpen, onClose }: ContactModalProps) {
   if (!isOpen) return null;
 
   const handleWhatsAppClick = () => {
-    window.open('https://chat.whatsapp.com/Gfn8TCwmoDtIHaoff5HIot?s=sh&p=i&mlu=4&amv=1', '_blank');
+    window.open(STORE_COMMUNITY_URL, '_blank');
     onClose();
   };
 

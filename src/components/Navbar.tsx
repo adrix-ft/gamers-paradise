@@ -1,8 +1,26 @@
-import { Search, ShoppingCart, Check, X, MessageCircle, Zap, TrendingUp, Monitor, Gamepad2, ShieldCheck, Clock, Package, Repeat } from 'lucide-react';
-import { useStore, Game, isPlayStationPlatform } from '../context/StoreContext';
+import {
+  Search,
+  ShoppingCart,
+  Check,
+  X,
+  MessageCircle,
+  Clock,
+  Menu,
+  Home,
+  Gamepad2,
+  Repeat,
+  BookOpen,
+  ShieldCheck,
+  Phone,
+  FileSpreadsheet,
+} from 'lucide-react';
+import { useStore, Game, matchesPlatform } from '../context/StoreContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { getGameCoverUrl } from '../utils/image';
+import { createPortal } from 'react-dom';
+import { LIVE_SHEET_URL, STORE_WHATSAPP_DISPLAY, STORE_WHATSAPP_NUMBER } from '../utils/image';
+import BrandLogo from './BrandLogo';
+import GameCoverImage from './GameCoverImage';
 
 export const SteamIcon = ({ className }: { className?: string }) => (
   <div className={`flex items-center gap-1 ${className}`}>
@@ -26,341 +44,450 @@ export const PSIcon = ({ className }: { className?: string }) => (
 );
 
 export default function Navbar() {
-  const { cart, setIsCartOpen, selectedCategory, setSelectedCategory, addToCart, catalog, platformFilter, setPlatformFilter } = useStore();
+  const { cart, setIsCartOpen, selectedCategory, setSelectedCategory, catalog, setShopOffersOnly } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [isMobileSearchActive, setIsMobileSearchActive] = useState(false);
-  const [activeHoverTitle, setActiveHoverTitle] = useState<string | null>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isMobileSearchFocused, setIsMobileSearchFocused] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const cartItemCount = cart.length;
 
-  const filters = [
-    { id: 'PS', type: 'platform', icon: PSIcon, isCustom: true },
-    { id: 'PC', type: 'platform', icon: SteamIcon, isCustom: true },
-    { id: 'Subscriptions', label: 'Subscriptions', type: 'category', icon: Repeat, iconClass: 'text-purple-400' },
-    { id: 'Custom Bundle', label: 'Build Bundle', type: 'category', icon: Package, iconClass: 'text-emerald-400' },
-    { id: 'Proofs', label: 'Proofs', type: 'category', icon: ShieldCheck, iconClass: 'text-green-400' }
+  const navItems = [
+    { id: 'Store', label: 'Home', icon: Home },
+    { id: 'Shop Games', label: 'Shop Games', icon: Gamepad2 },
+    { id: 'Subscriptions', label: 'PS Plus Membership', icon: Repeat },
+    { id: 'How it Works', label: 'How it Works', icon: BookOpen },
+    { id: 'Proofs', label: 'Reviews & Proofs', icon: ShieldCheck },
+    { id: 'Contact Us', label: 'Contact Us', icon: Phone },
   ];
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setIsSearchFocused(false);
-        if (window.innerWidth < 640 && !searchQuery) {
-          setIsMobileSearchActive(false);
-        }
+      const target = event.target as Node;
+      if (desktopSearchRef.current && !desktopSearchRef.current.contains(target)) {
+        setIsSearchOpen(false);
+      }
+      if (mobileSearchRef.current && !mobileSearchRef.current.contains(target)) {
+        setIsMobileSearchFocused(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsSearchOpen(false);
+        setIsMobileSearchFocused(false);
+        setIsSidebarOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [searchQuery]);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
-  // UPGRADE: Lightning Fast Search Logic
-  // 1. If typing, filter and hard-cap to 8 results max to completely eliminate typing lag.
-  // 2. If empty, show 6 popular/sale items as instant suggestions.
-  const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return catalog
-        .filter(game => (game.showInHero || game.onSale) && !game.categories?.includes('Bundles'))
-        .slice(0, 6);
+  useEffect(() => {
+    if (isSearchOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 50);
     }
+  }, [isSearchOpen]);
 
-    return catalog.filter(game => {
-      if (game.categories?.some(cat => cat.toLowerCase() === 'bundles')) return false;
-      return game.title.toLowerCase().includes(searchQuery.toLowerCase());
-    }).slice(0, 8); // HARD CAP prevents DOM overload
+  // Lock background page scroll while slide-out menu is open so scrolling never overlaps navbar/logo
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isSidebarOpen]);
+
+  const searchResults = useMemo(() => {
+    const sourceList = catalog.filter(
+      game => !game.categories?.some(cat => cat.toLowerCase() === 'bundles') && matchesPlatform(game.categories, 'PS')
+    );
+    if (!searchQuery.trim()) {
+      return sourceList.filter(game => game.showInHero || game.onSale).slice(0, 6);
+    }
+    return sourceList
+      .filter(game => game.title.toLowerCase().includes(searchQuery.toLowerCase()))
+      .slice(0, 8);
   }, [catalog, searchQuery]);
 
-  const handleBuyNow = (game: Game) => {
-    setSelectedCategory('Game: ' + game.title);
-    setIsSearchFocused(false);
-    setIsMobileSearchActive(false);
-    setActiveHoverTitle(null);
+  const navigateTo = (id: string) => {
+    if (id === 'Shop Games') {
+      setShopOffersOnly(false);
+    }
+    setSelectedCategory(id);
+    setIsSidebarOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSelectGame = (game: Game) => {
+    setSelectedCategory('Game: ' + game.title);
+    setSearchQuery('');
+    setIsSearchOpen(false);
+    setIsMobileSearchFocused(false);
+  };
+
+  const renderSearchDropdownBody = () => (
+    <div className="max-h-[60vh] sm:max-h-[380px] overflow-y-auto p-2 space-y-1">
+      {!searchQuery && searchResults.length > 0 && (
+        <div className="px-3 py-1.5 text-[10px] font-black text-[#6B7280] uppercase tracking-widest">
+          Popular Suggestions
+        </div>
+      )}
+
+      {searchResults.length > 0 ? (
+        searchResults.map(game => {
+          const inCart = cart.some(item => item.title === game.title);
+          return (
+            <div
+              key={game.title}
+              onClick={() => handleSelectGame(game)}
+              className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#F5F4EE] transition-all cursor-pointer group/item border border-transparent hover:border-[#E5E7EB]"
+            >
+              <div className="w-11 h-14 rounded-lg overflow-hidden shrink-0 border border-[#E5E7EB] bg-[#F5F4EE]">
+                <GameCoverImage
+                  title={game.title}
+                  customCoverUrl={game.customCoverUrl}
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <h4 className="text-xs sm:text-sm font-bold text-[#1F2937] group-hover/item:text-gray-900 truncate uppercase">
+                  {game.title}
+                </h4>
+                <p className="text-xs font-black text-[#0B2D5B] mt-1">
+                  {game.rentPrice || game.price}
+                </p>
+              </div>
+
+              <span className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E5E7EB] group-hover/item:bg-gray-900 group-hover/item:text-white text-[10px] font-bold uppercase tracking-wider text-gray-900 transition-colors">
+                {inCart ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                <span>{inCart ? 'In Cart' : 'View'}</span>
+              </span>
+            </div>
+          );
+        })
+      ) : (
+        <div className="p-6 text-center space-y-3">
+          <p className="text-[#1F2937] text-xs font-bold uppercase tracking-wide">
+            Didn&apos;t find your game?
+          </p>
+          <p className="text-[#4B5563] text-[11px] leading-relaxed">
+            No titles found matching &ldquo;{searchQuery}&rdquo;. Ask us directly and we&apos;ll get it for you!
+          </p>
+          <a
+            href={`https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+              `Hey, I am looking for a game not found in your store: "${searchQuery}"`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-lg"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>Ask on WhatsApp</span>
+          </a>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <nav className="relative flex items-center justify-between px-4 sm:px-6 lg:px-12 xl:px-24 py-4 sm:py-5 bg-[#F5F4EE]/95 backdrop-blur-2xl border-b border-[#E5E7EB]/60 shadow-[0_4px_30px_rgba(0,0,0,0.4)] sticky top-0 z-50 gap-3 min-h-[64px]">
+    <>
+      <nav className="sticky top-0 z-50 bg-[#F5F4EE]/95 backdrop-blur-2xl border-b border-[#E5E7EB]/80 shadow-sm">
+        {/* ================= MOBILE TOP BAR (< lg) ================= */}
+        <div className="lg:hidden">
+          {/* Centered Brand Strip */}
+          <div className="py-2 px-4 border-b border-[#E5E7EB]/60 flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => navigateTo('Store')}
+              className="cursor-pointer"
+            >
+              <BrandLogo size="sm" showSubtitle subtitle="PLAYSTATION GAMES" />
+            </button>
+          </div>
 
-      <div className={`flex items-center gap-4 sm:gap-8 md:gap-14 overflow-hidden transition-all duration-300 ease-in-out ${isSearchFocused ? 'hidden sm:flex flex-1' : 'flex-1'} ${isMobileSearchActive ? 'hidden sm:flex' : 'flex'}`}>
-        <motion.div
-          layout
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="flex items-center gap-2 cursor-pointer shrink-0 group"
-          onClick={() => setSelectedCategory('Store')}
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="text-xl sm:text-2xl font-black tracking-tight text-gray-900 flex items-center gap-1.5 whitespace-nowrap"
+          {/* Hamburger + Search Pill + Cart Row */}
+          <div className="px-3 py-2.5 flex items-center gap-2.5" ref={mobileSearchRef}>
+            {/* Left Sidebar Menu Button */}
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              className="w-10 h-10 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#1F2937] hover:border-[#D1D5DB] flex items-center justify-center shrink-0 shadow-xs cursor-pointer"
+            >
+              <Menu className="w-4.5 h-4.5" />
+            </button>
+
+            {/* Center Search Pill */}
+            <div className="relative flex-1 flex items-center bg-[#FCFBF6] border border-[#E5E7EB] rounded-full pl-3.5 pr-1.5 py-1 shadow-inner">
+              <input
+                type="text"
+                placeholder="Search for games..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setIsMobileSearchFocused(true)}
+                className="w-full bg-transparent text-xs font-medium text-gray-900 placeholder:text-[#6B7280] focus:outline-none pr-2"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="w-7 h-7 rounded-full bg-[#E5E7EB] text-gray-700 flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsMobileSearchFocused(true)}
+                  aria-label="Search"
+                  className="w-7 h-7 rounded-full bg-[#0B2D5B] text-white flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Right Cart Button */}
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              aria-label="Open cart"
+              className="relative w-10 h-10 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#1F2937] hover:border-[#D1D5DB] flex items-center justify-center shrink-0 shadow-xs cursor-pointer"
+            >
+              <ShoppingCart className="w-4.5 h-4.5" />
+              {cartItemCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#0B2D5B] text-white text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center shadow border border-[#F5F4EE]">
+                  {cartItemCount}
+                </span>
+              )}
+            </button>
+
+            {/* Mobile Search Results Dropdown */}
+            <AnimatePresence>
+              {isMobileSearchFocused && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute top-full left-3 right-3 mt-1.5 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-2xl overflow-hidden z-[100]"
+                >
+                  {renderSearchDropdownBody()}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* ================= DESKTOP NAVBAR (lg+) ================= */}
+        <div className="hidden lg:flex w-full mx-auto px-6 lg:px-10 xl:px-20 h-[68px] items-center justify-between gap-4">
+          {/* Left: Gamers Paradise Logo */}
+          <div
+            className="cursor-pointer shrink-0 group flex items-center"
+            onClick={() => navigateTo('Store')}
           >
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-gray-900 via-gray-700 to-gray-500 group-hover:opacity-80 transition-opacity">
-              Trust Vault
-            </span>
-          </motion.div>
-        </motion.div>
+            <BrandLogo
+              size="sm"
+              showSubtitle
+              subtitle="PLAYSTATION GAMES"
+              className="group-hover:opacity-85 transition-opacity"
+            />
+          </div>
 
-        <div className={`hidden md:flex items-center gap-6 lg:gap-8 text-[11px] lg:text-xs font-bold tracking-wider uppercase text-[#4B5563] transition-opacity duration-200`}>
-          {filters.map(filter => {
-            const Icon = filter.icon;
-            const isActive = filter.type === 'category'
-              ? selectedCategory === filter.id
-              : (filter.id === 'PS' ? isPlayStationPlatform(platformFilter) : platformFilter === filter.id) && selectedCategory === 'Store';
-
-            const isProofsHover = filter.id === 'Proofs' && !isActive
-              ? 'hover:border-green-400 hover:bg-green-50 hover:text-green-600'
-              : 'hover:border-gray-300 hover:text-gray-900 hover:bg-gray-50';
-
-            return (
-              <button
-                key={filter.id}
-                onClick={() => {
-                  if (filter.type === 'category') {
-                    setSelectedCategory(filter.id);
-                  } else {
-                    setPlatformFilter(filter.id);
-                    setSelectedCategory('Store');
-                  }
-                }}
-                className={`group flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl font-bold text-[10px] sm:text-xs tracking-wider uppercase transition-all duration-300 border-2 border-transparent cursor-pointer shrink-0 whitespace-nowrap ${isActive
-                  ? 'bg-gray-900 text-white animate-active-border-glow'
-                  : `bg-[#FCFBF6] text-[#4B5563] animate-border-glow ${isProofsHover}`
+          {/* Center: Clean Spacious Navigation Links */}
+          <div className="flex items-center justify-center gap-1 xl:gap-2 flex-1 min-w-0">
+            {navItems.map(item => {
+              const isActive = selectedCategory === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => navigateTo(item.id)}
+                  className={`px-3.5 xl:px-4 py-2 rounded-xl text-xs xl:text-[13px] font-semibold tracking-wide whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                    isActive
+                      ? 'bg-[#E5E7EB] text-[#0B2D5B] font-extrabold shadow-xs'
+                      : 'text-[#4B5563] hover:text-gray-900 hover:bg-[#FCFBF6]'
                   }`}
-              >
-                <Icon className={filter.isCustom ? `text-[10px] sm:text-[11px] ${filter.iconClass || ''}` : `w-3.5 h-3.5 transition-colors ${filter.iconClass || ''} ${isActive && filter.id === 'Proofs' ? 'text-green-300' : ''}`} />
-                {filter.label && <span>{filter.label}</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
 
-      <div className={`flex items-center gap-2 sm:gap-4 transition-all duration-300 ${isMobileSearchActive ? 'w-full' : ''}`}>
+          {/* Right: Circular Search & Cart */}
+          <div className="flex items-center gap-2.5 shrink-0" ref={desktopSearchRef}>
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(prev => !prev)}
+              aria-label="Search games"
+              className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+                isSearchOpen
+                  ? 'bg-gray-900 text-white border-gray-900'
+                  : 'bg-[#FCFBF6] border-[#E5E7EB] text-[#4B5563] hover:text-gray-900 hover:border-[#D1D5DB]'
+              }`}
+            >
+              {isSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
 
-        {!isMobileSearchActive && (
-          <button
-            onClick={() => setIsMobileSearchActive(true)}
-            className="sm:hidden p-2 rounded-full text-[#4B5563] hover:text-gray-900 hover:bg-[#FCFBF6] transition-colors"
-          >
-            <Search className="w-5 h-5" />
-          </button>
-        )}
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              aria-label="Open cart"
+              className="relative w-10 h-10 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#4B5563] hover:text-gray-900 hover:border-[#D1D5DB] flex items-center justify-center transition-all cursor-pointer shadow-xs group"
+            >
+              <ShoppingCart className="w-4 h-4 group-hover:scale-110 transition-transform" />
+              {cartItemCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-1 -right-1 bg-[#0B2D5B] text-white text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center shadow border border-[#F5F4EE]"
+                >
+                  {cartItemCount}
+                </motion.span>
+              )}
+            </button>
 
-        <div
-          className={`relative group transition-all duration-300 ease-in-out ${isMobileSearchActive ? 'flex-1 flex' : 'hidden sm:block'} ${isSearchFocused ? 'sm:w-[350px] lg:w-[400px]' : 'sm:w-[200px] lg:w-64'}`}
-          ref={searchRef}
-        >
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-gray-900 transition-colors z-10" />
-
-          <input
-            type="text"
-            placeholder="Search catalog..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => setIsSearchFocused(true)}
-            autoFocus={isMobileSearchActive}
-            className="bg-[#FCFBF6]/80 border border-[#E5E7EB] rounded-full py-2.5 pl-10 pr-9 text-xs font-medium text-gray-900 placeholder:text-gray-500 focus:outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-400/20 transition-all w-full relative z-10 shadow-inner"
-          />
-
-          <button
-            onClick={() => {
-              setSearchQuery('');
-              setIsSearchFocused(false);
-              setActiveHoverTitle(null);
-              if (window.innerWidth < 640) setIsMobileSearchActive(false);
-            }}
-            className={`absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-900 z-20 p-1 transition-colors ${!searchQuery && window.innerWidth >= 640 ? 'hidden' : 'block'}`}
-          >
-            <X className="w-4 h-4" />
-          </button>
-
-          <AnimatePresence>
-            {isSearchFocused && (
-              <motion.div
-                initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                transition={{ duration: 0.2 }}
-                className="absolute top-full mt-3 left-0 w-full sm:w-[350px] lg:w-[400px] bg-[#FCFBF6]/95 backdrop-blur-3xl border border-[#E5E7EB] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] overflow-hidden z-[100]"
-              >
-                <div className="max-h-[60vh] sm:max-h-[400px] overflow-y-auto scroll-smooth p-2 space-y-1">
-
-                  {/* Instant Suggestions Header */}
-                  {!searchQuery && searchResults.length > 0 && (
-                    <div className="px-3 pb-2 pt-3 flex items-center gap-1.5">
-                      <TrendingUp className="w-3.5 h-3.5 text-amber-500" />
-                      <span className="text-[10px] font-black text-[#4B5563] uppercase tracking-widest">Popular Suggestions</span>
-                    </div>
-                  )}
-
-                  {searchResults.length > 0 ? (
-                    searchResults.map(game => {
-                      const inCart = cart.some(item => item.title === game.title);
-                      const coverUrl = game.customCoverUrl || getGameCoverUrl(game.title);
-                      const isHovered = activeHoverTitle === game.title;
-                      return (
-                        <div
-                          key={game.title}
-                          onMouseEnter={() => setActiveHoverTitle(game.title)}
-                          onMouseLeave={() => setActiveHoverTitle(null)}
-                          onClick={() => {
-                            setSelectedCategory('Game: ' + game.title);
-                            setSearchQuery('');
-                            setIsSearchFocused(false);
-                            if (window.innerWidth < 640) setIsMobileSearchActive(false);
-                          }}
-                          className="flex items-center gap-3 p-3 rounded-xl hover:bg-[#F5F4EE] transition-all cursor-pointer group/item border border-transparent hover:border-[#E5E7EB]"
-                        >
-                          <div className="w-12 h-16 rounded-lg overflow-hidden flex-shrink-0 border border-[#E5E7EB] bg-[#F5F4EE] shadow-sm">
-                            <img
-                              src={coverUrl}
-                              alt={game.title}
-                              className="w-full h-full object-cover object-center"
-                              onError={(e) => {
-                                if (e.currentTarget.src.includes('placeholder.jpg')) return;
-                                e.currentTarget.src = '/placeholder.jpg';
-                              }}
-                            />
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-bold text-[#1F2937] group-hover/item:text-gray-900 truncate uppercase tracking-wide">{game.title}</h4>
-
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {game.categories?.map(cat => {
-                                const upper = String(cat).toUpperCase();
-                                if (upper === 'PC' || upper === 'PS5' || upper.includes('PS')) {
-                                  return (
-                                    <span
-                                      key={cat}
-                                      className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#F5F4EE] text-[#4B5563] border border-[#E5E7EB]"
-                                    >
-                                      {cat}
-                                    </span>
-                                  );
-                                }
-                                return null;
-                              })}
-                            </div>
-                            <p className="text-xs font-black text-gray-900 mt-1.5">{game.price}</p>
-                          </div>
-
-                          <div className="shrink-0 ml-2 flex gap-1">
-                            {isHovered && window.innerWidth >= 640 ? (
-                              <>
-                                <motion.button
-                                  initial={{ opacity: 0, scale: 0.9 }}
-                                  animate={{ opacity: 1, scale: 1 }}
-                                  exit={{ opacity: 0, scale: 0.9 }}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleBuyNow(game);
-                                  }}
-                                  className="flex items-center gap-1.5 bg-[#E5E7EB] hover:bg-[#D1D5DB] text-gray-900 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider shadow-lg transition-all border border-[#D1D5DB]"
-                                >
-                                  <Zap className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
-                                  <span>Buy</span>
-                                </motion.button>
-                                {game.isRentable && (
-                                  <motion.button
-                                    initial={{ opacity: 0, scale: 0.9 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.9 }}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedCategory('Game: ' + game.title);
-                                      setIsCartOpen(false);
-                                      setSearchQuery('');
-                                      setIsSearchFocused(false);
-                                      if (window.innerWidth < 640) setIsMobileSearchActive(false);
-                                    }}
-                                    className="flex items-center gap-1.5 bg-[#E5E7EB] hover:bg-[#D1D5DB] text-gray-900 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider shadow-lg transition-all border border-[#D1D5DB]"
-                                  >
-                                    <Clock className="w-3.5 h-3.5" />
-                                    <span>Rent</span>
-                                  </motion.button>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedCategory('Game: ' + game.title);
-                                    setIsSearchFocused(false);
-                                    if (window.innerWidth < 640) setIsMobileSearchActive(false);
-                                  }}
-                                  disabled={inCart}
-                                  className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all shadow-md ${inCart
-                                    ? 'bg-[#D1D5DB] border-[#D1D5DB] text-gray-900 cursor-default'
-                                    : 'bg-[#E5E7EB] border-[#D1D5DB]/50 text-[#4B5563] hover:text-gray-900 hover:bg-[#D1D5DB]'
-                                    }`}
-                                >
-                                  {inCart ? <Check className="w-4 h-4" /> : <ShoppingCart className="w-4 h-4" />}
-                                </button>
-                                {game.isRentable && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedCategory('Game: ' + game.title);
-                                      setIsCartOpen(false);
-                                      setSearchQuery('');
-                                      setIsSearchFocused(false);
-                                      if (window.innerWidth < 640) setIsMobileSearchActive(false);
-                                    }}
-                                    className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all shadow-md bg-[#E5E7EB] border-[#D1D5DB]/50 text-[#4B5563] hover:text-gray-900 hover:bg-[#D1D5DB]`}
-                                  >
-                                    <Clock className="w-4 h-4" />
-                                  </button>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="p-6 text-center space-y-3">
-                      <p className="text-[#1F2937] text-xs font-bold uppercase tracking-wide">Didn't find your game?</p>
-                      <p className="text-[#4B5563] text-[11px] leading-relaxed">
-                        No titles found matching "{searchQuery}". Ask us directly and we'll get it for you!
-                      </p>
-                      <a
-                        href={`https://wa.me/918824647379?text=${encodeURIComponent(`Hey, I am looking for a game not found in your store: "${searchQuery}"`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-lg"
+            {/* Desktop Search Dropdown */}
+            <AnimatePresence>
+              {isSearchOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                  transition={{ duration: 0.18 }}
+                  className="absolute top-full right-6 lg:right-10 xl:right-20 mt-2 w-[420px] bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-2xl overflow-hidden z-[100]"
+                >
+                  <div className="p-3 border-b border-[#E5E7EB] flex items-center gap-2 bg-[#F5F4EE]/70">
+                    <Search className="w-4 h-4 text-gray-500 ml-1 shrink-0" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      placeholder="Search PlayStation games..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full bg-transparent text-sm font-medium text-gray-900 placeholder:text-gray-500 focus:outline-none py-1"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="text-gray-400 hover:text-gray-900 p-1 cursor-pointer"
                       >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>Ask on WhatsApp</span>
-                      </a>
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  {renderSearchDropdownBody()}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </nav>
+
+      {/* ================= SLIDE-OUT SIDEBAR MENU DRAWER ================= */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {isSidebarOpen && (
+              <>
+                {/* Backdrop */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={() => setIsSidebarOpen(false)}
+                  className="fixed inset-0 bg-black/55 backdrop-blur-xs z-[99990]"
+                />
+
+                {/* Drawer */}
+                <motion.aside
+                  initial={{ x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '-100%' }}
+                  transition={{ type: 'tween', duration: 0.26, ease: [0.25, 1, 0.5, 1] }}
+                  className="fixed top-0 left-0 h-dvh w-[290px] max-w-[85vw] bg-[#F5F4EE] border-r border-[#E5E7EB] z-[99995] flex flex-col shadow-2xl overscroll-contain"
+                >
+                  {/* Drawer Header */}
+                  <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FCFBF6] shrink-0">
+                    <div onClick={() => navigateTo('Store')} className="cursor-pointer">
+                      <BrandLogo size="sm" showSubtitle subtitle="PLAYSTATION GAMES" />
                     </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsSidebarOpen(false)}
+                      aria-label="Close navigation menu"
+                      className="p-2 rounded-full bg-[#F5F4EE] border border-[#E5E7EB] text-[#4B5563] hover:text-gray-900 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
 
-        <div className={`items-center gap-3 transition-all duration-300 flex ${isMobileSearchActive ? 'hidden' : ''}`}>
-          <button
-            onClick={() => setIsCartOpen(true)}
-            className="relative p-2.5 rounded-full bg-[#FCFBF6]/60 border border-[#E5E7EB]/60 text-[#4B5563] hover:text-gray-900 hover:border-[#D1D5DB] transition-all cursor-pointer shadow-sm group shrink-0"
-          >
-            <ShoppingCart className="w-5 h-5 group-hover:scale-110 transition-transform" />
-            {cartItemCount > 0 && (
-              <motion.span
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-[#D1D5DB] to-[#1F2937] text-[#F5F4EE] text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-md border border-[#F5F4EE]"
-              >
-                {cartItemCount}
-              </motion.span>
-            )}
-          </button>
-        </div>
+                  {/* Navigation Links */}
+                  <div className="flex-1 overflow-y-auto p-4 space-y-1.5">
+                    {navItems.map(item => {
+                      const Icon = item.icon;
+                      const isActive = selectedCategory === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => navigateTo(item.id)}
+                          className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer text-left ${
+                            isActive
+                              ? 'bg-[#0B2D5B] text-white shadow-sm'
+                              : 'text-[#1F2937] hover:bg-[#FCFBF6] border border-transparent hover:border-[#E5E7EB]'
+                          }`}
+                        >
+                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-300' : 'text-[#4B5563]'}`} />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-      </div>
-    </nav>
+                  {/* Drawer Footer Links */}
+                  <div className="p-4 border-t border-[#E5E7EB] bg-[#FCFBF6] space-y-2.5 shrink-0">
+                    <a
+                      href={LIVE_SHEET_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937] text-xs font-bold uppercase tracking-wider hover:bg-[#E5E7EB] transition-colors"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                      <span>Live Availability Sheet</span>
+                    </a>
+                    <a
+                      href={`https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                        'Hey Gamers Paradise, I need some help!'
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#25D366] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#1ebe5d] transition-colors shadow-sm"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>WhatsApp ({STORE_WHATSAPP_DISPLAY})</span>
+                    </a>
+                  </div>
+                </motion.aside>
+              </>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+    </>
   );
 }

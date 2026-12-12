@@ -1,56 +1,42 @@
-import { useStore, isPlayStationPlatform } from '../context/StoreContext';
-import { Layers, Crown, ShieldCheck, Package, MessageCircle, Repeat } from 'lucide-react';
-import { SteamIcon, PSIcon } from './Navbar';
+import { useStore } from '../context/StoreContext';
+import { Home, Gamepad2, Repeat, BookOpen, ShieldCheck, Phone } from 'lucide-react';
 
 export default function PlatformFilter() {
-  const { platformFilter, setPlatformFilter, selectedCategory, setSelectedCategory } = useStore();
+  const { selectedCategory, setSelectedCategory, setShopOffersOnly } = useStore();
 
-  const filters = [
-    { id: 'PS', type: 'platform', icon: PSIcon, isCustom: true },
-    { id: 'PC', type: 'platform', icon: SteamIcon, isCustom: true },
-    { id: 'Subscriptions', label: 'Subscriptions', type: 'category', icon: Repeat, iconClass: 'text-purple-400' },
-    { id: 'Custom Bundle', label: 'Build Bundle', icon: Package, type: 'category', iconClass: 'text-emerald-400' },
-    { id: 'Proofs', label: 'Proofs', icon: ShieldCheck, type: 'category', iconClass: 'text-green-400' }
+  const navItems = [
+    { id: 'Store', label: 'Home', icon: Home, iconClass: 'text-gray-700' },
+    { id: 'Shop Games', label: 'Shop Games', icon: Gamepad2, iconClass: 'text-emerald-500' },
+    { id: 'Subscriptions', label: 'PS Plus', icon: Repeat, iconClass: 'text-blue-500' },
+    { id: 'How it Works', label: 'How it Works', icon: BookOpen, iconClass: 'text-amber-500' },
+    { id: 'Proofs', label: 'Reviews & Proofs', icon: ShieldCheck, iconClass: 'text-green-500' },
+    { id: 'Contact Us', label: 'Contact Us', icon: Phone, iconClass: 'text-purple-500' }
   ];
 
   return (
-    <div className="flex items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
-      {filters.map(filter => {
-        const Icon = filter.icon;
-        
-        const isActive = filter.type === 'category' 
-          ? selectedCategory === filter.id
-          : (filter.id === 'PS' ? isPlayStationPlatform(platformFilter) : platformFilter === filter.id) && selectedCategory === 'Store';
-
-        const isProofsHover = filter.id === 'Proofs' && !isActive 
-          ? 'hover:border-green-500/50 hover:bg-green-500/5 hover:text-white' 
-          : 'hover:border-[#D1D5DB] hover:text-gray-900';
+    <div className="flex items-center justify-start sm:justify-center gap-2 w-max sm:w-full">
+      {navItems.map(item => {
+        const Icon = item.icon;
+        const isActive = selectedCategory === item.id;
 
         return (
           <button
-            key={filter.id}
+            key={item.id}
             onClick={() => {
-              if (filter.type === 'category') {
-                setSelectedCategory(filter.id);
-              } else {
-                setPlatformFilter(filter.id);
-                setSelectedCategory('Store');
+              if (item.id === 'Shop Games') {
+                setShopOffersOnly(false);
               }
+              setSelectedCategory(item.id);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`group flex items-center justify-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl font-bold text-[10px] sm:text-xs tracking-wider uppercase transition-all duration-300 border shadow-sm cursor-pointer shrink-0 whitespace-nowrap ${
+            className={`group flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-[10px] tracking-wider uppercase transition-all duration-300 border shadow-sm cursor-pointer shrink-0 whitespace-nowrap ${
               isActive
                 ? 'bg-gray-900 text-white border-gray-900 shadow-md scale-105'
-                : `bg-[#FCFBF6] text-[#4B5563] border-[#E5E7EB] hover:bg-gray-50 ${isProofsHover}`
+                : 'bg-[#FCFBF6] text-[#4B5563] border-[#E5E7EB] hover:bg-gray-50 hover:border-[#D1D5DB] hover:text-gray-900'
             }`}
           >
-            <Icon className={filter.isCustom ? `text-[9px] sm:text-[10px] ${filter.iconClass || ''}` : `w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${filter.iconClass || ''} ${isActive && filter.id === 'Proofs' ? 'text-green-300' : ''}`} />
-            
-            {!filter.isCustom && (
-              <>
-                <span className="hidden sm:inline">{filter.label}</span>
-                <span className="sm:hidden">{filter.id === 'Custom Bundle' ? 'Bundles' : filter.id}</span>
-              </>
-            )}
+            <Icon className={`w-3.5 h-3.5 transition-colors ${isActive ? 'text-emerald-400' : item.iconClass}`} />
+            <span>{item.label}</span>
           </button>
         );
       })}

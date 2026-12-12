@@ -4,14 +4,16 @@ import FloatingMobileCart from './components/FloatingMobileCart';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import FeaturesBanner from './components/FeaturesBanner';
-import GameLibrary from './components/GameLibrary';
+import HomeSections from './components/HomeSections';
 import { StoreProvider, useStore } from './context/StoreContext';
-import PlatformFilter from './components/PlatformFilter';
+import { STORE_WHATSAPP_NUMBER } from './utils/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, MessageCircle } from 'lucide-react';
 import { useState, useEffect, lazy, Suspense } from 'react';
 
+const loadShopGames = () => import('./components/ShopGames');
 const loadSubscriptions = () => import('./components/Subscriptions');
+const loadHowItWorks = () => import('./components/HowItWorks');
 const loadContactUs = () => import('./components/ContactUs');
 const loadFooter = () => import('./components/Footer');
 const loadCartDrawer = () => import('./components/CartDrawer');
@@ -22,7 +24,9 @@ const loadAdminLogin = () => import('./components/AdminLogin');
 const loadGameDetailsView = () => import('./components/GameDetailsView');
 const loadCustomBundleBuilder = () => import('./components/CustomBundleBuilder');
 
+const ShopGames = lazy(loadShopGames);
 const Subscriptions = lazy(loadSubscriptions);
+const HowItWorks = lazy(loadHowItWorks);
 const ContactUs = lazy(loadContactUs);
 const Footer = lazy(loadFooter);
 const CartDrawer = lazy(loadCartDrawer);
@@ -39,12 +43,12 @@ function FloatingWhatsApp() {
   if (isCartOpen) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[9999] flex flex-col items-end gap-3 pointer-events-none">
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[9999] flex flex-col items-end gap-3 pointer-events-none">
       <AnimatePresence>
           <motion.div 
             initial={{ opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            className="bg-[#FCFBF6] text-[#1F2937] text-[11px] font-bold py-2.5 px-4 rounded-2xl shadow-xl border border-[#E5E7EB] pointer-events-auto"
+            className="hidden sm:block bg-[#FCFBF6] text-[#1F2937] text-[11px] font-bold py-2.5 px-4 rounded-2xl shadow-xl border border-[#E5E7EB] pointer-events-auto"
           >
             Didn't find your game? <br/>
             <span className="text-gray-900">Ask us here!</span>
@@ -52,12 +56,13 @@ function FloatingWhatsApp() {
       </AnimatePresence>
 
       <a
-        href="https://wa.me/918824647379?text=Hey,%20I%20didn't%20find%20what%20I%20was%20looking%20for.%20Can%20you%20help?"
+        href={`https://wa.me/${STORE_WHATSAPP_NUMBER}?text=Hey,%20I%20didn't%20find%20what%20I%20was%20looking%20for.%20Can%20you%20help?`}
         target="_blank"
         rel="noopener noreferrer"
-        className="w-14 h-14 bg-[#25D366] hover:bg-[#128C7E] text-gray-900 rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(37,211,102,0.4)] transition-transform hover:scale-110 pointer-events-auto"
+        aria-label="Chat on WhatsApp"
+        className="w-11 h-11 sm:w-14 sm:h-14 bg-[#25D366] hover:bg-[#128C7E] text-gray-900 rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(37,211,102,0.4)] transition-transform hover:scale-110 pointer-events-auto"
       >
-        <MessageCircle className="w-7 h-7" />
+        <MessageCircle className="w-5 h-5 sm:w-7 sm:h-7" />
       </a>
     </div>
   );
@@ -75,7 +80,9 @@ function AppContent() {
 
     // Prefetch all lazy components in the background after initial render
     const prefetchComponents = () => {
+      loadShopGames();
       loadSubscriptions();
+      loadHowItWorks();
       loadContactUs();
       loadFooter();
       loadCartDrawer();
@@ -106,7 +113,7 @@ function AppContent() {
 
   // Removed navLinks as we only have PC, PS, Proofs now
   return (
-    <div className="bg-[#F5F4EE] text-[#1F2937] min-h-screen font-sans selection:bg-[#E5E7EB] selection:text-[#1F2937] overflow-x-hidden relative">
+    <div className="bg-[#F5F4EE] text-[#1F2937] min-h-screen font-sans selection:bg-[#E5E7EB] selection:text-[#1F2937] overflow-x-clip relative">
       {/* GLOBAL BLINK LOADING BAR */}
       {!catalogLoaded && (
         <div className="fixed top-0 left-0 right-0 h-1 z-[999999] bg-[#F5F4EE] overflow-hidden">
@@ -115,17 +122,6 @@ function AppContent() {
       )}
 
       <Navbar />
-      
-      {/* Mobile-only Sticky Navigation */}
-      <div className="md:hidden w-full bg-[#F5F4EE]/95 backdrop-blur-2xl border-b border-[#E5E7EB]/60 sticky top-[64px] z-40 shadow-[0_10px_30px_rgba(0,0,0,0.2)]">
-        
-        {/* Upper Row: Platform Filters & Proofs (Visible on all sizes) */}
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-start sm:justify-center overflow-x-auto hide-scrollbar">
-          {/* PlatformFilter now contains the Proofs button automatically! */}
-          <PlatformFilter />
-        </div>
-
-      </div>
 
       {/* Main Content Area */}
       <AnimatePresence mode="wait">
@@ -140,11 +136,23 @@ function AppContent() {
             {selectedCategory === 'Store' && (
               <>
                 <Hero />
-                <main className="w-full mx-auto px-4 sm:px-6 lg:px-12 xl:px-24 space-y-10 md:space-y-16 py-6 md:py-12 relative z-10">
+                <main className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 space-y-5 sm:space-y-10 md:space-y-14 py-3 sm:py-6 md:py-10 relative z-10">
                   <FeaturesBanner />
-                  <GameLibrary />
+                  <HomeSections />
                 </main>
               </>
+            )}
+
+            {selectedCategory === 'Shop Games' && (
+              <main className="w-full relative z-10">
+                <ShopGames />
+              </main>
+            )}
+
+            {selectedCategory === 'How it Works' && (
+              <main className="w-full relative z-10">
+                <HowItWorks />
+              </main>
             )}
 
             {selectedCategory === 'Proofs' && (
@@ -154,7 +162,7 @@ function AppContent() {
             )}
 
             {selectedCategory === 'Contact Us' && (
-              <main className="w-full mx-auto px-4 sm:px-6 lg:px-12 xl:px-24 py-12 relative z-10">
+              <main className="w-full relative z-10">
                 <ContactUs />
               </main>
             )}

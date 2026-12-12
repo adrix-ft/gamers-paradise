@@ -1,0 +1,119 @@
+import { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
+import { FALLBACK_COVER_SVG, getGameCoverUrl } from '../utils/image';
+import { stripPlatformSuffix } from '../utils/sheetAvailability';
+
+const COVER_CACHE_STORAGE_KEY = 'trust_vault_cover_cache_v1';
+const coverCache: Record<string, string> = (() => {
+  try {
+    const saved = localStorage.getItem(COVER_CACHE_STORAGE_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return {};
+})();
+
+const inFlightLookups: Record<string, Promise<string | null> | undefined> = {};
+
+function saveCache() {
+  try {
+    localStorage.setItem(COVER_CACHE_STORAGE_KEY, JSON.stringify(coverCache));
+  } catch {}
+}
+
+function cleanQueryTitle(title: string): string {
+  return stripPlatformSuffix(title)
+    .replace(/\b(standard|deluxe|ultimate|complete|goty|digital|crossgen|cross gen|trilogy|edition|upgrade|remake|remastered)\b/gi, ' ')
+    .replace(/\+.*$/, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function resolveDynamicCover(title: string): Promise<string | null> {
+  const cacheKey = title.toLowerCase().trim();
+  if (coverCache[cacheKey]) return coverCache[cacheKey];
+  if (inFlightLookups[cacheKey]) return inFlightLookups[cacheKey]!;
+
+  inFlightLookups[cacheKey] = (async () => {
+    try {
+      const q = cleanQueryTitle(title) || title;
+      const res = await apiFetch(`/api/games/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const first = data?.games?.[0];
+      if (!first) return null;
+      const url = first.library_image_url || first.header_image_url || first.cover_image_url;
+      if (url) {
+        coverCache[cacheKey] = url;
+        saveCache();
+        return url;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      delete inFlightLookups[cacheKey];
+    }
+  })();
+
+  return inFlightLookups[cacheKey]!;
+}
+
+interface GameCoverImageProps {
+  title: string;
+  customCoverUrl?: string;
+  alt?: string;
+  className?: string;
+  preferHorizontal?: boolean;
+}
+
+export default function GameCoverImage({
+  title,
+  customCoverUrl,
+  alt,
+  className = 'w-full h-full object-cover',
+  preferHorizontal = false,
+}: GameCoverImageProps) {
+  const cacheKey = title.toLowerCase().trim();
+  const initialSrc = customCoverUrl || coverCache[cacheKey] || getGameCoverUrl(title);
+  const [src, setSrc] = useState<string>(initialSrc);
+  const [attemptedDynamic, setAttemptedDynamic] = useState<boolean>(Boolean(customCoverUrl));
+
+  useEffect(() => {
+    const nextSrc = customCoverUrl || coverCache[cacheKey] || getGameCoverUrl(title);
+    setSrc(nextSrc);
+    setAttemptedDynamic(Boolean(customCoverUrl));
+  }, [title, customCoverUrl, cacheKey]);
+
+  const handleError = async () => {
+    if (!attemptedDynamic) {
+      setAttemptedDynamic(true);
+      const dynamicUrl = await resolveDynamicCover(title);
+      if (dynamicUrl) {
+        const finalUrl = preferHorizontal
+          ? dynamicUrl.replace(/library_600x900(_2x)?\.jpg/, 'header.jpg')
+          : dynamicUrl;
+        setSrc(finalUrl);
+        return;
+      }
+    }
+    // If Steam library_600x900_2x.jpg fails on some older games, fall back to header.jpg before SVG
+    if (src.includes('library_600x900')) {
+      setSrc(src.replace(/library_600x900(_2x)?\.jpg/, 'header.jpg'));
+      return;
+    }
+    if (src !== FALLBACK_COVER_SVG) {
+      setSrc(FALLBACK_COVER_SVG);
+    }
+  };
+
+  return (
+    <img
+      src={src}
+      alt={alt || title}
+      loading="lazy"
+      onError={handleError}
+      className={className}
+    />
+  );
+}
