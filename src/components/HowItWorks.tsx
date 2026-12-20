@@ -11,7 +11,9 @@ import {
   Volume2,
   VolumeX,
   X,
+  ArrowRight,
 } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
 
 function CleanShortPlayer({ videoId, title }: { videoId: string; title: string }) {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -106,7 +108,12 @@ function CleanShortPlayer({ videoId, title }: { videoId: string; title: string }
   );
 }
 
-export default function HowItWorks() {
+interface HowItWorksProps {
+  embedded?: boolean;
+}
+
+export default function HowItWorks({ embedded = false }: HowItWorksProps) {
+  const { setSelectedCategory } = useStore();
   const [activeGuide, setActiveGuide] = useState<'access' | 'return'>('access');
   const [consoleType, setConsoleType] = useState<'PS5' | 'PS4'>('PS5');
   const [returnStepIdx, setReturnStepIdx] = useState<0 | 1>(0);
@@ -166,20 +173,57 @@ export default function HowItWorks() {
       : 'How to return Primary access account';
 
   return (
-    <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-5 sm:py-10 md:py-14 space-y-4 sm:space-y-8">
-      {/* Compact Header */}
-      <div className="flex flex-col items-center text-center space-y-1.5 sm:space-y-3">
-        <div className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#1F2937] text-xs font-bold uppercase tracking-wider shadow-sm">
-          <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" />
-          <span>Step-by-Step Setup &amp; Return Guide</span>
+    <div
+      className={
+        embedded
+          ? 'w-full space-y-4 sm:space-y-6'
+          : 'w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-5 sm:py-10 md:py-14 space-y-4 sm:space-y-8'
+      }
+    >
+      {/* Header */}
+      {embedded ? (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-1 sm:w-1.5 h-5 sm:h-7 bg-emerald-500 rounded-full shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <QrCode className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" />
+                <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                  How It Works
+                </h2>
+              </div>
+              <p className="hidden sm:block text-xs text-[#6B7280] font-medium mt-0.5">
+                Quick QR login setup &amp; Primary account return guide for PS5 &amp; PS4
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategory('How it Works');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full bg-[#FCFBF6] hover:bg-gray-900 text-gray-900 hover:text-white border border-[#D1D5DB] text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-xs cursor-pointer group shrink-0"
+          >
+            <span>Full Guide</span>
+            <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          </button>
         </div>
-        <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wider">
-          How It Works
-        </h1>
-        <p className="hidden sm:block text-[#4B5563] text-xs sm:text-sm max-w-2xl">
-          Choose whether you are setting up a rented game or returning a Primary account.
-        </p>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center text-center space-y-1.5 sm:space-y-3">
+          <div className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#1F2937] text-xs font-bold uppercase tracking-wider shadow-sm">
+            <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" />
+            <span>Step-by-Step Setup &amp; Return Guide</span>
+          </div>
+          <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wider">
+            How It Works
+          </h1>
+          <p className="hidden sm:block text-[#4B5563] text-xs sm:text-sm max-w-2xl">
+            Choose whether you are setting up a rented game or returning a Primary account.
+          </p>
+        </div>
+      )}
 
       {/* Top Mode Switcher: Get Access vs Return Primary */}
       <div className="grid grid-cols-2 gap-2 max-w-xl mx-auto p-1.5 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm">

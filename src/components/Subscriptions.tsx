@@ -1,4 +1,4 @@
-import { Check, ShoppingCart, MessageCircle, Crown, Sparkles, Repeat, Info, ChevronDown } from 'lucide-react';
+import { Check, ShoppingCart, MessageCircle, Crown, Sparkles, Repeat, Info, ChevronDown, ArrowRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { buildWhatsAppOrderUrl } from '../utils/image';
 import { useState } from 'react';
@@ -8,8 +8,12 @@ type PlanSelection = {
   access: 'PS5 Primary' | 'PS5 Secondary' | 'PS4 Primary';
 };
 
-export default function Subscriptions() {
-  const { addToCart, psPlusData, subscriptions } = useStore();
+interface SubscriptionsProps {
+  embedded?: boolean;
+}
+
+export default function Subscriptions({ embedded = false }: SubscriptionsProps) {
+  const { addToCart, psPlusData, subscriptions, setSelectedCategory } = useStore();
 
   const [extraSelection, setExtraSelection] = useState<PlanSelection>({
     duration: '12 Months',
@@ -79,30 +83,78 @@ export default function Subscriptions() {
   };
 
   return (
-    <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-5 sm:py-10 md:py-16 space-y-5 sm:space-y-12">
+    <div
+      className={
+        embedded
+          ? 'w-full space-y-5 sm:space-y-8'
+          : 'w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-5 sm:py-10 md:py-16 space-y-5 sm:space-y-12'
+      }
+    >
       {/* Header */}
-      <div className="flex flex-col items-center text-center space-y-2 sm:space-y-3">
-        <div className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#1F2937] text-xs font-bold uppercase tracking-wider shadow-sm">
-          <Crown className="w-3.5 h-3.5 text-amber-500" />
-          <span>PlayStation Plus Membership</span>
-        </div>
-        <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wider">
-          PS Plus Extra &amp; Deluxe
-        </h1>
-        <p className="hidden sm:block text-[#4B5563] text-xs sm:text-sm max-w-2xl">
-          Choose between <strong>3 Months</strong> and <strong>12 Months</strong> plans for PS5 Primary, PS5 Secondary, or PS4 Primary at massive savings compared to the official PlayStation Store.
-        </p>
+      {embedded ? (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-1 sm:w-1.5 h-5 sm:h-7 bg-amber-500 rounded-full shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Crown className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
+                <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                  PS Plus &amp; Subscriptions
+                </h2>
+              </div>
+              <p className="hidden sm:block text-xs text-[#6B7280] font-medium mt-0.5">
+                Extra &amp; Deluxe memberships for PS5 &amp; PS4 at massive store savings
+              </p>
+            </div>
+          </div>
 
-        {/* Mobile Info Pill Trigger */}
-        <button
-          type="button"
-          onClick={() => setShowAccessGuide((prev) => !prev)}
-          className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[11px] font-bold text-[#4B5563] hover:text-gray-900 cursor-pointer"
-        >
-          <Info className="w-3.5 h-3.5 text-emerald-600" />
-          <span>{showAccessGuide ? 'Hide Primary vs Secondary' : 'Primary vs Secondary Info'}</span>
-        </button>
-      </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAccessGuide((prev) => !prev)}
+              className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[10px] font-bold text-[#4B5563] cursor-pointer"
+            >
+              <Info className="w-3 h-3 text-emerald-600" />
+              <span>{showAccessGuide ? 'Hide Info' : 'Info'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory('Subscriptions');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full bg-[#FCFBF6] hover:bg-gray-900 text-gray-900 hover:text-white border border-[#D1D5DB] text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-xs cursor-pointer group shrink-0"
+            >
+              <span>View Plans</span>
+              <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center text-center space-y-2 sm:space-y-3">
+          <div className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[#1F2937] text-xs font-bold uppercase tracking-wider shadow-sm">
+            <Crown className="w-3.5 h-3.5 text-amber-500" />
+            <span>PlayStation Plus Membership</span>
+          </div>
+          <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wider">
+            PS Plus Extra &amp; Deluxe
+          </h1>
+          <p className="hidden sm:block text-[#4B5563] text-xs sm:text-sm max-w-2xl">
+            Choose between <strong>3 Months</strong> and <strong>12 Months</strong> plans for PS5 Primary, PS5 Secondary, or PS4 Primary at massive savings compared to the official PlayStation Store.
+          </p>
+
+          {/* Mobile Info Pill Trigger */}
+          <button
+            type="button"
+            onClick={() => setShowAccessGuide((prev) => !prev)}
+            className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[11px] font-bold text-[#4B5563] hover:text-gray-900 cursor-pointer"
+          >
+            <Info className="w-3.5 h-3.5 text-emerald-600" />
+            <span>{showAccessGuide ? 'Hide Primary vs Secondary' : 'Primary vs Secondary Info'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Primary vs Secondary Note (Always on md+, toggled via button on mobile) */}
       <div className={`${showAccessGuide ? 'grid' : 'hidden'} md:grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 max-w-4xl mx-auto`}>

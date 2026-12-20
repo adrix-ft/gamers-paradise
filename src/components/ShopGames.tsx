@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from 'react';
-import { motion } from 'motion/react';
 import {
   Search,
   ExternalLink,
@@ -10,15 +9,20 @@ import {
   Gamepad2,
   FileSpreadsheet,
 } from 'lucide-react';
-import { useStore, Game, matchesPlatform } from '../context/StoreContext';
+import { useStore, matchesPlatform } from '../context/StoreContext';
 import { LIVE_SHEET_URL } from '../utils/image';
-import { getDbGamePriceNum, getDbGamePriceStr, getOfferPricing, selectExclusiveOfferGames } from '../utils/offers';
-import GameCoverImage from './GameCoverImage';
-import PlatformTags from './PlatformTags';
+import { getDbGamePriceNum, selectExclusiveOfferGames } from '../utils/offers';
+import {
+  getFirstLetterBucket,
+  groupGamesByFirstLetter,
+  sortGamesList,
+} from '../utils/catalogue';
+import AlphabetJumpBar from './AlphabetJumpBar';
+import GameCatalogueCard from './GameCatalogueCard';
 
 type PriceFilter = 'all' | 'upto300' | '300to500' | 'above500';
 type PlatformChoice = 'all' | 'ps5' | 'ps4_ps5';
-type SortOption = 'newest' | 'az' | 'za' | 'low_high' | 'high_low';
+type SortOption = 'az' | 'za' | 'newest' | 'low_high' | 'high_low';
 
 export default function ShopGames() {
   const {
@@ -32,21 +36,20 @@ export default function ShopGames() {
   const [searchTerm, setSearchTerm] = useState('');
   const [priceFilter, setPriceFilter] = useState<PriceFilter>('all');
   const [platformChoice, setPlatformChoice] = useState<PlatformChoice>('all');
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
-  const [visibleCount, setVisibleCount] = useState(30);
+  const [sortBy, setSortBy] = useState<SortOption>('az');
+  const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
+  const [visibleCount, setVisibleCount] = useState(40);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const activeFilterCount =
     (priceFilter !== 'all' ? 1 : 0) +
     (platformChoice !== 'all' ? 1 : 0) +
-    (shopOffersOnly ? 1 : 0);
+    (shopOffersOnly ? 1 : 0) +
+    (selectedLetter !== 'ALL' ? 1 : 0);
 
   useEffect(() => {
-    setVisibleCount(30);
-  }, [searchTerm, priceFilter, platformChoice, sortBy, shopOffersOnly]);
-
-  const getDisplayPriceStr = (game: Game): string => getDbGamePriceStr(game);
-  const getEffectivePrice = (game: Game): number => getDbGamePriceNum(game);
+    setVisibleCount(selectedLetter === 'ALL' ? 40 : 200);
+  }, [searchTerm, priceFilter, platformChoice, sortBy, shopOffersOnly, selectedLetter]);
 
   const dbGames = useMemo(() => {
     return catalog.filter(
@@ -60,75 +63,84 @@ export default function ShopGames() {
     return new Set(selectExclusiveOfferGames(dbGames, 15).map((g) => g.title));
   }, [dbGames]);
 
-  const filteredAndSorted = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
 
-    const filtered = dbGames.filter((game) => {
+    return dbGames.filter((game) => {
       if (query && !game.title.toLowerCase().includes(query)) return false;
-
       if (shopOffersOnly && !exclusiveOfferTitles.has(game.title)) return false;
 
-      // Platform Filter: PS5 vs PS4 & PS5
       const cats = (game.categories || []).map((c) => c.toUpperCase());
       const hasPS5 = cats.includes('PS5');
       const hasPS4 = cats.includes('PS4');
 
-      if (platformChoice === 'ps5') {
-        if (!hasPS5) return false;
-      } else if (platformChoice === 'ps4_ps5') {
-        if (!hasPS4) return false;
-      }
+      if (platformChoice === 'ps5' && !hasPS5) return false;
+      if (platformChoice === 'ps4_ps5' && !hasPS4) return false;
 
-      // Price Filter: upto 300, >300 upto 500, >500
-      const price = getEffectivePrice(game);
-      if (priceFilter === 'upto300') {
-        if (price <= 0 || price > 300) return false;
-      } else if (priceFilter === '300to500') {
-        if (price <= 300 || price > 500) return false;
-      } else if (priceFilter === 'above500') {
-        if (price <= 500) return false;
-      }
+      const price = getDbGamePriceNum(game);
+      if (priceFilter === 'upto300' && (price <= 0 || price > 300)) return false;
+      if (priceFilter === '300to500' && (price <= 300 || price > 500)) return false;
+      if (priceFilter === 'above500' && price <= 500) return false;
 
       return true;
     });
+  }, [dbGames, searchTerm, priceFilter, platformChoice, shopOffersOnly, exclusiveOfferTitles]);
 
-    const sorted = [...filtered].sort((a, b) => {
-      if (sortBy === 'az') {
-        return a.title.localeCompare(b.title);
-      }
-      if (sortBy === 'za') {
-        return b.title.localeCompare(a.title);
-      }
-      if (sortBy === 'low_high') {
-        return getEffectivePrice(a) - getEffectivePrice(b);
-      }
-      if (sortBy === 'high_low') {
-        return getEffectivePrice(b) - getEffectivePrice(a);
-      }
-      // Newest first (preserve DB releaseDate / catalog order)
-      const dateA = a.releaseDate ? new Date(a.releaseDate).getTime() : 0;
-      const dateB = b.releaseDate ? new Date(b.releaseDate).getTime() : 0;
-      if (dateA !== dateB) return dateB - dateA;
-      return 0;
-    });
+  const availableLetters = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const game of baseFiltered) {
+      const bucket = getFirstLetterBucket(game.title);
+      counts[bucket] = (counts[bucket] || 0) + 1;
+    }
+    return counts;
+  }, [baseFiltered]);
 
-    return sorted;
-  }, [dbGames, searchTerm, priceFilter, platformChoice, sortBy, shopOffersOnly, exclusiveOfferTitles]);
+  useEffect(() => {
+    if (selectedLetter !== 'ALL' && !availableLetters[selectedLetter]) {
+      setSelectedLetter('ALL');
+    }
+  }, [availableLetters, selectedLetter]);
 
-  const displayedGames = filteredAndSorted.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredAndSorted.length;
+  const filteredAndSorted = useMemo(() => {
+    const letterFiltered =
+      selectedLetter === 'ALL'
+        ? baseFiltered
+        : baseFiltered.filter((g) => getFirstLetterBucket(g.title) === selectedLetter);
+
+    return sortGamesList(letterFiltered, sortBy);
+  }, [baseFiltered, selectedLetter, sortBy]);
+
+  const isAlphabeticalMode = sortBy === 'az' || sortBy === 'za';
+  const displayedGames =
+    isAlphabeticalMode && selectedLetter === 'ALL'
+      ? filteredAndSorted
+      : filteredAndSorted.slice(0, visibleCount);
+  const hasMore =
+    !(isAlphabeticalMode && selectedLetter === 'ALL') &&
+    visibleCount < filteredAndSorted.length;
+
+  const groupedByLetter = useMemo(() => {
+    if (!isAlphabeticalMode) return [];
+    return groupGamesByFirstLetter(displayedGames);
+  }, [displayedGames, isAlphabeticalMode]);
+
+  const isCompactGroupedMobile = isAlphabeticalMode && selectedLetter === 'ALL';
+
+  const handleSelectGame = (title: string) => {
+    setSelectedCategory('Game: ' + title);
+  };
 
   return (
-    <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-4 sm:py-8 md:py-12 space-y-4 sm:space-y-8">
+    <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-4 sm:py-8 md:py-10 space-y-4 sm:space-y-6">
       {/* Compact Header & Live Sheet Link */}
-      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-3.5 sm:p-8 shadow-sm flex items-center justify-between gap-3">
+      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 shadow-sm flex items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <h1 className="text-lg sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wide sm:tracking-wider flex items-center gap-2 sm:gap-3">
-            <Gamepad2 className="w-5 h-5 sm:w-7 sm:h-7 text-gray-900 shrink-0" />
+            <Gamepad2 className="w-5 h-5 sm:w-7 sm:h-7 text-[#0B2D5B] shrink-0" />
             <span className="truncate">Shop Games</span>
           </h1>
           <p className="hidden sm:block text-xs sm:text-sm text-[#4B5563] max-w-2xl">
-            Browse PlayStation games from our catalogue. Check our real-time Google Sheet anytime to verify instant slot availability.
+            Browse PlayStation games A–Z or filter by platform and price. Check our real-time Google Sheet anytime for live slot availability.
           </p>
         </div>
 
@@ -145,10 +157,9 @@ export default function ShopGames() {
         </a>
       </div>
 
-      {/* Filters & Sorting Bar */}
-      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-3 sm:p-6 shadow-sm space-y-3 sm:space-y-5">
+      {/* Filters, Sorting & A-Z Index Bar */}
+      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-3 sm:p-5 shadow-sm space-y-3 sm:space-y-4">
         <div className="flex flex-col md:flex-row gap-2.5 sm:gap-4 items-stretch md:items-center justify-between">
-          {/* Search + Mobile Filter Icon + Sort */}
           <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 md:max-w-md">
               <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
@@ -161,7 +172,6 @@ export default function ShopGames() {
               />
             </div>
 
-            {/* Mobile Filter Button */}
             <button
               type="button"
               onClick={() => setShowMobileFilters((prev) => !prev)}
@@ -182,7 +192,6 @@ export default function ShopGames() {
             </button>
           </div>
 
-          {/* Sort Dropdown & Desktop Offers Toggle */}
           <div className="flex items-center justify-between md:justify-end gap-2 sm:gap-3">
             <button
               onClick={() => setShopOffersOnly(!shopOffersOnly)}
@@ -205,9 +214,9 @@ export default function ShopGames() {
                   aria-label="Sort games"
                   className="bg-transparent text-[11px] sm:text-xs font-bold text-gray-900 uppercase tracking-wider focus:outline-none cursor-pointer"
                 >
-                  <option value="newest">Newest First</option>
                   <option value="az">A - Z</option>
                   <option value="za">Z - A</option>
+                  <option value="newest">Newest First</option>
                   <option value="low_high">Lowest to Highest</option>
                   <option value="high_low">Highest to Lowest</option>
                 </select>
@@ -228,9 +237,12 @@ export default function ShopGames() {
           </div>
         </div>
 
-        {/* Platform & Price Filter Pills (Collapsed behind Filter icon on mobile) */}
-        <div className={`${showMobileFilters ? 'flex' : 'hidden'} md:flex flex-col lg:flex-row gap-3 sm:gap-4 pt-3 border-t border-[#E5E7EB]/80 justify-between`}>
-          {/* Platform Filter */}
+        {/* Platform & Price Filter Pills */}
+        <div
+          className={`${
+            showMobileFilters ? 'flex' : 'hidden'
+          } md:flex flex-col lg:flex-row gap-3 sm:gap-4 pt-3 border-t border-[#E5E7EB]/80 justify-between`}
+        >
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar pb-0.5">
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
               <SlidersHorizontal className="w-3.5 h-3.5" /> Platform:
@@ -254,7 +266,6 @@ export default function ShopGames() {
             ))}
           </div>
 
-          {/* Price Filter */}
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar pb-0.5">
             <span className="hidden sm:inline text-[11px] font-black uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
               Price:
@@ -279,21 +290,36 @@ export default function ShopGames() {
             ))}
           </div>
         </div>
+
+        {/* A–Z First-Letter Quick Jump Index */}
+        <div className="pt-3 border-t border-[#E5E7EB]/80">
+          <AlphabetJumpBar
+            selectedLetter={selectedLetter}
+            availableLetters={availableLetters}
+            onSelectLetter={setSelectedLetter}
+          />
+        </div>
       </div>
 
       {/* Results Count */}
       <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#4B5563]">
         <span>
           Showing {displayedGames.length} of {filteredAndSorted.length} Games
+          {selectedLetter !== 'ALL' ? ` • Letter "${selectedLetter}"` : ''}
           {!catalogLoaded ? ' (Loading...)' : ''}
         </span>
-        {(priceFilter !== 'all' || platformChoice !== 'all' || shopOffersOnly || searchTerm) && (
+        {(priceFilter !== 'all' ||
+          platformChoice !== 'all' ||
+          shopOffersOnly ||
+          searchTerm ||
+          selectedLetter !== 'ALL') && (
           <button
             onClick={() => {
               setPriceFilter('all');
               setPlatformChoice('all');
               setShopOffersOnly(false);
               setSearchTerm('');
+              setSelectedLetter('ALL');
             }}
             className="text-gray-900 underline hover:text-emerald-600 cursor-pointer"
           >
@@ -302,94 +328,74 @@ export default function ShopGames() {
         )}
       </div>
 
-      {/* Games Grid */}
+      {/* Games Display: Alphabetical First-Letter Groups OR Flat Grid */}
       {displayedGames.length === 0 ? (
         <div className="bg-[#FCFBF6] border border-dashed border-[#D1D5DB] rounded-2xl p-8 sm:p-12 text-center space-y-3">
           <Gamepad2 className="w-8 h-8 sm:w-10 sm:h-10 text-gray-400 mx-auto" />
-          <h3 className="text-base sm:text-lg font-black text-gray-900 uppercase tracking-wider">No Matching Games</h3>
+          <h3 className="text-base sm:text-lg font-black text-gray-900 uppercase tracking-wider">
+            No Matching Games
+          </h3>
           <p className="text-xs sm:text-sm text-[#4B5563]">
-            Try adjusting your price range, platform filter, or search term.
+            Try adjusting your letter, price range, platform filter, or search term.
           </p>
+        </div>
+      ) : isAlphabeticalMode ? (
+        <div className="space-y-6 sm:space-y-10">
+          {groupedByLetter.map(([letter, games]) => (
+            <section key={letter} id={`letter-${letter}`} className="space-y-3 sm:space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#0B2D5B] text-white font-black text-sm sm:text-base flex items-center justify-center shadow-sm shrink-0">
+                  {letter}
+                </span>
+                <div className="h-px flex-1 bg-[#E5E7EB]" />
+                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#6B7280] bg-[#FCFBF6] border border-[#E5E7EB] px-2.5 py-1 rounded-full shrink-0">
+                  {games.length} {games.length === 1 ? 'Game' : 'Games'}
+                </span>
+              </div>
+
+              <div
+                className={
+                  isCompactGroupedMobile
+                    ? 'flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 hide-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-4 md:gap-5 sm:overflow-visible'
+                    : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4 md:gap-5'
+                }
+              >
+                {games.map((game, idx) => (
+                  <GameCatalogueCard
+                    key={game.title}
+                    game={game}
+                    idx={idx}
+                    isOfferGame={exclusiveOfferTitles.has(game.title)}
+                    showOfferBadge={Boolean(shopOffersOnly)}
+                    showCrossedOfferPrice={Boolean(shopOffersOnly)}
+                    horizontalOnMobile={isCompactGroupedMobile}
+                    onSelect={handleSelectGame}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4 md:gap-6">
-          {displayedGames.map((game, idx) => {
-            const displayPrice = getDisplayPriceStr(game);
-            const isOfferGame = exclusiveOfferTitles.has(game.title);
-            const showDiscountPricing = shopOffersOnly || isOfferGame;
-            const offerPricing = showDiscountPricing ? getOfferPricing(game) : null;
-
-            return (
-              <motion.div
-                key={game.title}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: (idx % 15) * 0.015 }}
-                onClick={() => setSelectedCategory('Game: ' + game.title)}
-                className="group bg-[#FCFBF6] border border-[#E5E7EB] hover:border-[#D1D5DB] rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
-              >
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F5F4EE]">
-                  <GameCoverImage
-                    title={game.title}
-                    customCoverUrl={game.customCoverUrl}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 saturate-[1.1]"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
-                  <PlatformTags platforms={game.categories} tagColors={game.tagColors} />
-
-                  {(game.onSale || (shopOffersOnly && offerPricing)) && (
-                    <div className="absolute top-2 left-2 z-10">
-                      <span className="bg-emerald-500 text-white text-[9px] font-black px-1.5 sm:px-2 py-0.5 rounded uppercase tracking-wider shadow">
-                        {offerPricing ? `SAVE ${offerPricing.discountPct}%` : 'OFFER'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-2.5 sm:p-4 flex flex-col flex-1 justify-between bg-[#FCFBF6]">
-                  <div>
-                    <h3 className="text-[11px] sm:text-sm font-bold text-[#1F2937] group-hover:text-gray-900 truncate uppercase">
-                      {game.title}
-                    </h3>
-                    <p className="hidden sm:block text-[10px] text-[#9CA3AF] font-bold tracking-wider uppercase mt-1 truncate">
-                      {game.genre || 'Digital Edition'}
-                    </p>
-                  </div>
-
-                  <div className="mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-1">
-                    <div className="flex flex-col">
-                      {shopOffersOnly && offerPricing ? (
-                        <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
-                          ₹{offerPricing.crossedOutPrice}
-                        </span>
-                      ) : (
-                        game.onSale &&
-                        game.originalPrice && (
-                          <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
-                            {game.originalPrice}
-                          </span>
-                        )
-                      )}
-                      <span className="text-xs sm:text-base font-black text-gray-900">
-                        {displayPrice}
-                      </span>
-                    </div>
-
-                    <span className="px-2 py-1 sm:px-3 sm:py-1.5 rounded-md sm:rounded-lg bg-gray-900 group-hover:bg-emerald-600 text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-colors">
-                      View
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
+          {displayedGames.map((game, idx) => (
+            <GameCatalogueCard
+              key={game.title}
+              game={game}
+              idx={idx}
+              isOfferGame={exclusiveOfferTitles.has(game.title)}
+              showOfferBadge={Boolean(shopOffersOnly)}
+              showCrossedOfferPrice={Boolean(shopOffersOnly)}
+              onSelect={handleSelectGame}
+            />
+          ))}
         </div>
       )}
 
       {hasMore && (
         <div className="pt-4 flex justify-center">
           <button
-            onClick={() => setVisibleCount((prev) => prev + 30)}
+            onClick={() => setVisibleCount((prev) => prev + 40)}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-lg cursor-pointer"
           >
             <span>Show More Games</span>

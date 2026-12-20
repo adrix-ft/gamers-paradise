@@ -123,16 +123,18 @@ export default function Hero() {
           
           <button 
             onClick={() => setActiveIndex((prev) => (prev - 1 + heroGames.length) % heroGames.length)}
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#F5F4EE]/70 border border-[#D1D5DB]/50 flex items-center justify-center text-gray-900 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#D1D5DB] cursor-pointer"
+            aria-label="Previous featured game"
+            className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#F5F4EE]/85 border border-[#D1D5DB]/70 flex items-center justify-center text-gray-900 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity hover:bg-white shadow-md cursor-pointer"
           >
-            <ChevronLeft className="w-6 h-6" />
+            <ChevronLeft className="w-4 h-4 sm:w-6 sm:h-6" />
           </button>
           
           <button 
             onClick={() => setActiveIndex((prev) => (prev + 1) % heroGames.length)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[#F5F4EE]/70 border border-[#D1D5DB]/50 flex items-center justify-center text-gray-900 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#D1D5DB] cursor-pointer"
+            aria-label="Next featured game"
+            className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#F5F4EE]/85 border border-[#D1D5DB]/70 flex items-center justify-center text-gray-900 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity hover:bg-white shadow-md cursor-pointer"
           >
-            <ChevronRight className="w-6 h-6" />
+            <ChevronRight className="w-4 h-4 sm:w-6 sm:h-6" />
           </button>
         </div>
 
@@ -182,7 +184,7 @@ export default function Hero() {
                 <div className="flex gap-2 flex-1 sm:flex-none max-w-[170px] sm:max-w-none">
                   <button
                     onClick={() => setSelectedCategory('Game: ' + activeGame.title)}
-                    className="flex-1 py-2.5 sm:py-3.5 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 border border-transparent text-white font-bold transition-all shadow-md sm:shadow-[0_8px_20px_rgba(0,0,0,0.15)] flex items-center justify-center gap-2 uppercase tracking-wider text-[11px] sm:text-sm cursor-pointer group hover:-translate-y-0.5"
+                    className="flex-1 py-2.5 sm:py-3.5 px-3 rounded-xl bg-gray-900 hover:bg-[#0B2D5B] border border-transparent text-white font-bold transition-all shadow-md sm:shadow-[0_8px_20px_rgba(0,0,0,0.15)] flex items-center justify-center gap-2 uppercase tracking-wider text-[11px] sm:text-sm cursor-pointer group hover:-translate-y-0.5"
                   >
                     <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white group-hover:scale-110 transition-transform" />
                     <span>Rent Now</span>

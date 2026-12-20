@@ -1,11 +1,29 @@
-import { useMemo, useRef, useState, type RefObject } from 'react';
-import { motion } from 'motion/react';
-import { ArrowRight, ChevronLeft, ChevronRight, Flame, Sparkles, Tag, Star, X } from 'lucide-react';
-import { useStore, Game, matchesPlatform } from '../context/StoreContext';
-import { getDbGamePriceStr, getOfferPricing, selectExclusiveOfferGames } from '../utils/offers';
+import { useMemo, useRef, useState, useEffect, lazy, Suspense, type RefObject } from 'react';
+import {
+  ArrowRight,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Gamepad2,
+  Search,
+  Star,
+  X,
+} from 'lucide-react';
+import { useStore, matchesPlatform } from '../context/StoreContext';
 import { useReviewsAndProofs } from '../utils/reviews';
-import GameCoverImage from './GameCoverImage';
-import PlatformTags from './PlatformTags';
+import {
+  getFirstLetterBucket,
+  groupGamesByFirstLetter,
+  sortGamesList,
+} from '../utils/catalogue';
+import AlphabetJumpBar from './AlphabetJumpBar';
+import GameCatalogueCard from './GameCatalogueCard';
+
+const Subscriptions = lazy(() => import('./Subscriptions'));
+const HowItWorks = lazy(() => import('./HowItWorks'));
+
+type HomePlatform = 'all' | 'ps5' | 'ps4_ps5';
 
 export default function HomeSections() {
   const {
@@ -17,37 +35,73 @@ export default function HomeSections() {
   // Strictly use our database (catalog) PlayStation games
   const dbGames = useMemo(() => {
     return catalog.filter(
-      g =>
-        !g.categories?.some(c => c.toLowerCase() === 'bundles') &&
+      (g) =>
+        !g.categories?.some((c) => c.toLowerCase() === 'bundles') &&
         matchesPlatform(g.categories, 'PS')
     );
   }, [catalog]);
 
-  // Trending & New Games: preserve database order & featured/newest games
-  const trendingGames = useMemo(() => {
-    const sorted = [...dbGames].sort((a, b) => {
-      const score = (g: Game) => {
-        let s = 0;
-        if (g.showInHero) s += 5;
-        if (g.isFeaturedPromo) s += 4;
-        if (g.categories?.some(c => c === 'Top Sellers' || c === 'Popular games')) s += 3;
-        if (g.customCoverUrl) s += 2;
-        return s;
-      };
-      const diff = score(b) - score(a);
-      if (diff !== 0) return diff;
-      const dateA = a.releaseDate ? new Date(a.releaseDate).getTime() : 0;
-      const dateB = b.releaseDate ? new Date(b.releaseDate).getTime() : 0;
-      return dateB - dateA;
+  // Homepage A–Z Catalogue Directory State
+  const [azSearch, setAzSearch] = useState('');
+  const [azPlatform, setAzPlatform] = useState<HomePlatform>('all');
+  const [azOrder, setAzOrder] = useState<'az' | 'za'>('az');
+  const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
+  const [showAllLetterGroups, setShowAllLetterGroups] = useState(false);
+
+  const azBaseFiltered = useMemo(() => {
+    const q = azSearch.trim().toLowerCase();
+    return dbGames.filter((game) => {
+      if (q && !game.title.toLowerCase().includes(q)) return false;
+      const cats = (game.categories || []).map((c) => c.toUpperCase());
+      if (azPlatform === 'ps5' && !cats.includes('PS5')) return false;
+      if (azPlatform === 'ps4_ps5' && !cats.includes('PS4')) return false;
+      return true;
     });
+  }, [dbGames, azSearch, azPlatform]);
 
-    return sorted.slice(0, 10);
-  }, [dbGames]);
+  const availableLetters = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const game of azBaseFiltered) {
+      const bucket = getFirstLetterBucket(game.title);
+      counts[bucket] = (counts[bucket] || 0) + 1;
+    }
+    return counts;
+  }, [azBaseFiltered]);
 
-  // Exclusive Offers: automatically picks deterministic offers from DB (keeping DB price, adding higher crossed-out price)
-  const offerGames = useMemo(() => {
-    return selectExclusiveOfferGames(dbGames, 10);
-  }, [dbGames]);
+  useEffect(() => {
+    if (selectedLetter !== 'ALL' && !availableLetters[selectedLetter]) {
+      setSelectedLetter('ALL');
+    }
+  }, [availableLetters, selectedLetter]);
+
+  const azGrouped = useMemo(() => {
+    const filtered =
+      selectedLetter === 'ALL'
+        ? azBaseFiltered
+        : azBaseFiltered.filter((g) => getFirstLetterBucket(g.title) === selectedLetter);
+    return groupGamesByFirstLetter(sortGamesList(filtered, azOrder));
+  }, [azBaseFiltered, selectedLetter, azOrder]);
+
+  const INITIAL_GROUPS_CAP = 6;
+  const visibleAzGroups =
+    selectedLetter === 'ALL' && !showAllLetterGroups && azGrouped.length > INITIAL_GROUPS_CAP
+      ? azGrouped.slice(0, INITIAL_GROUPS_CAP)
+      : azGrouped;
+  const hiddenGroupCount = Math.max(0, azGrouped.length - visibleAzGroups.length);
+
+  const reviewsScrollRef = useRef<HTMLDivElement>(null);
+  const { displayedReviews, avgRating } = useReviewsAndProofs(catalog);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
+
+  const scrollHorizontal = (
+    ref: RefObject<HTMLDivElement | null>,
+    direction: 'left' | 'right'
+  ) => {
+    const el = ref.current;
+    if (!el) return;
+    const distance = Math.min(el.clientWidth * 0.85, 420);
+    el.scrollBy({ left: direction === 'right' ? distance : -distance, behavior: 'smooth' });
+  };
 
   const handleViewAllGames = () => {
     setShopOffersOnly(false);
@@ -55,236 +109,211 @@ export default function HomeSections() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleViewAllOffers = () => {
-    setShopOffersOnly(true);
-    setSelectedCategory('Shop Games');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const offersScrollRef = useRef<HTMLDivElement>(null);
-  const reviewsScrollRef = useRef<HTMLDivElement>(null);
-  const { displayedReviews, avgRating } = useReviewsAndProofs(catalog);
-  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
-
-  const scrollHorizontal = (ref: RefObject<HTMLDivElement | null>, direction: 'left' | 'right') => {
-    const el = ref.current;
-    if (!el) return;
-    const distance = Math.min(el.clientWidth * 0.85, 420);
-    el.scrollBy({ left: direction === 'right' ? distance : -distance, behavior: 'smooth' });
-  };
-
   const handleOpenReviews = () => {
     setSelectedCategory('Proofs');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const getDisplayPrice = (game: Game) => getDbGamePriceStr(game);
+  const handleSelectGame = (title: string) => {
+    setSelectedCategory('Game: ' + title);
+  };
+
+  const isCompactAzMobile = selectedLetter === 'ALL';
 
   return (
-    <div className="space-y-8 sm:space-y-14 md:space-y-20">
-      {/* 1. TRENDING / NEW GAMES SECTION */}
-      <section>
-        <div className="flex items-center justify-between gap-2 mb-3 sm:mb-6">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-1 sm:w-1.5 h-4 sm:h-5 bg-emerald-500 rounded-full shrink-0" />
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" />
-              <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
-                Trending Games
-              </h2>
+    <div className="space-y-10 sm:space-y-14 md:space-y-16">
+      {/* 1. BROWSE CATALOGUE A-Z SECTION */}
+      <section className="space-y-4 sm:space-y-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-1 sm:w-1.5 h-5 sm:h-7 bg-[#0B2D5B] rounded-full shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B2D5B] shrink-0" />
+                <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                  Browse Games A–Z
+                </h2>
+                <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[10px] font-black text-[#4B5563] shrink-0">
+                  {azBaseFiltered.length} Titles
+                </span>
+              </div>
+              <p className="hidden sm:block text-xs text-[#6B7280] font-medium mt-0.5">
+                Jump straight to any game by its first letter
+              </p>
             </div>
           </div>
 
           <button
             onClick={handleViewAllGames}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full bg-gray-900 hover:bg-gray-800 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-sm sm:shadow-md hover:shadow-lg cursor-pointer group shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full bg-[#FCFBF6] hover:bg-[#0B2D5B] text-gray-900 hover:text-white border border-[#D1D5DB] hover:border-[#0B2D5B] text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-xs cursor-pointer group shrink-0"
           >
-            <span>View All</span>
+            <span className="sm:hidden">Filters</span>
+            <span className="hidden sm:inline">Full Shop &amp; Filters</span>
             <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
 
-        <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 hide-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:grid md:grid-cols-4 lg:grid-cols-5 md:gap-5 md:overflow-visible">
-          {trendingGames.map((game, idx) => {
-            const displayPrice = getDisplayPrice(game);
+        {/* Sleek Unified A-Z Control Card */}
+        <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-3 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            {/* Search */}
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={azSearch}
+                onChange={(e) => setAzSearch(e.target.value)}
+                placeholder="Filter by title..."
+                className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl py-1.5 sm:py-2 pl-8 pr-3 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-gray-400"
+              />
+            </div>
 
-            return (
-              <motion.div
-                key={game.title}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.03 }}
-                onClick={() => setSelectedCategory('Game: ' + game.title)}
-                className="w-[41vw] sm:w-[185px] md:w-auto shrink-0 snap-start group bg-[#FCFBF6] border border-[#E5E7EB] hover:border-[#D1D5DB] rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
+            {/* Platform Pills + A-Z / Z-A Toggle */}
+            <div className="flex items-center justify-between sm:justify-end gap-2">
+              <div className="flex items-center gap-1 bg-[#F5F4EE] p-1 rounded-xl border border-[#E5E7EB]">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'ps5', label: 'PS5' },
+                  { id: 'ps4_ps5', label: 'PS4 & PS5' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setAzPlatform(opt.id as HomePlatform)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      azPlatform === opt.id
+                        ? 'bg-white text-gray-900 shadow-2xs border border-[#E5E7EB]'
+                        : 'text-[#6B7280] hover:text-gray-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setAzOrder((prev) => (prev === 'az' ? 'za' : 'az'))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[10px] sm:text-xs font-black uppercase tracking-wider text-gray-900 cursor-pointer shrink-0 transition-colors"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F5F4EE]">
-                  <GameCoverImage
-                    title={game.title}
-                    customCoverUrl={game.customCoverUrl}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 saturate-[1.1]"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
-                  <PlatformTags platforms={game.categories} tagColors={game.tagColors} />
-                </div>
-
-                <div className="p-2.5 sm:p-4 flex flex-col flex-1 justify-between bg-[#FCFBF6]">
-                  <div>
-                    <h3 className="text-[11px] sm:text-sm font-bold text-[#1F2937] group-hover:text-gray-900 truncate uppercase">
-                      {game.title}
-                    </h3>
-                    <p className="hidden sm:block text-[10px] text-[#6B7280] font-semibold uppercase tracking-wider mt-0.5 truncate">
-                      {game.genre || 'PlayStation Edition'}
-                    </p>
-                  </div>
-
-                  <div className="mt-2 sm:mt-3 pt-2 sm:pt-2.5 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-1.5">
-                    <div className="flex flex-col">
-                      {game.onSale && game.originalPrice && (
-                        <span className="text-[9px] sm:text-[10px] text-red-400 line-through font-bold">
-                          {game.originalPrice}
-                        </span>
-                      )}
-                      <span className="text-xs sm:text-base font-black text-gray-900">
-                        {displayPrice}
-                      </span>
-                    </div>
-                    <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 sm:px-2.5 sm:py-1 rounded-md sm:rounded-lg bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937] group-hover:bg-gray-900 group-hover:text-white transition-colors">
-                      View
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 2. EXCLUSIVE OFFERS SECTION */}
-      <section>
-        <div className="flex items-center justify-between gap-2 mb-3 sm:mb-6">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-1 sm:w-1.5 h-4 sm:h-5 bg-amber-500 rounded-full shrink-0" />
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
-              <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
-                Exclusive Offers
-              </h2>
+                <ArrowUpDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#0B2D5B]" />
+                <span>{azOrder === 'az' ? 'A – Z' : 'Z – A'}</span>
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => scrollHorizontal(offersScrollRef, 'left')}
-              aria-label="Scroll offers left"
-              className="hidden sm:flex w-9 h-9 rounded-full bg-[#FCFBF6] hover:bg-[#E5E7EB] border border-[#D1D5DB] items-center justify-center text-gray-900 transition-colors cursor-pointer shadow-xs"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollHorizontal(offersScrollRef, 'right')}
-              aria-label="Scroll offers right"
-              className="hidden sm:flex w-9 h-9 rounded-full bg-[#FCFBF6] hover:bg-[#E5E7EB] border border-[#D1D5DB] items-center justify-center text-gray-900 transition-colors cursor-pointer shadow-xs"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleViewAllOffers}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-full bg-[#FCFBF6] hover:bg-gray-900 text-gray-900 hover:text-white border border-[#D1D5DB] text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer group"
-            >
-              <span>All Offers</span>
-              <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </button>
+          <div className="pt-2.5 border-t border-[#E5E7EB]/70">
+            <AlphabetJumpBar
+              selectedLetter={selectedLetter}
+              availableLetters={availableLetters}
+              onSelectLetter={(letter) => {
+                setSelectedLetter(letter);
+                if (letter !== 'ALL') setShowAllLetterGroups(true);
+              }}
+            />
           </div>
         </div>
 
-        <div
-          ref={offersScrollRef}
-          className="flex overflow-x-auto snap-x snap-mandatory gap-3 sm:gap-6 pb-2 sm:pb-4 hide-scrollbar sm:custom-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0"
-        >
-          {offerGames.map((game, idx) => {
-            const { currentPrice: currentNum, crossedOutPrice: origNum, discountPct } = getOfferPricing(game);
-
-            return (
-              <motion.div
-                key={`offer-${game.title}`}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: idx * 0.04 }}
-                onClick={() => setSelectedCategory('Game: ' + game.title)}
-                className="w-[66vw] sm:w-[320px] md:w-[340px] lg:w-[360px] shrink-0 snap-start group bg-[#FCFBF6] border border-[#E5E7EB] hover:border-[#D1D5DB] rounded-xl sm:rounded-2xl overflow-hidden shadow-sm sm:shadow-md hover:shadow-xl transition-all cursor-pointer flex flex-col"
-              >
-                <div className="relative h-32 sm:h-48 w-full overflow-hidden bg-[#F5F4EE]">
-                  <GameCoverImage
-                    title={game.title}
-                    customCoverUrl={game.horizontalCoverUrl || game.customCoverUrl}
-                    preferHorizontal
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 saturate-[1.15]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
-                  <PlatformTags platforms={game.categories} tagColors={game.tagColors} />
-
-                  <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-500 text-white text-[9px] sm:text-[10px] font-black uppercase tracking-wider shadow">
-                    <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                    <span>Save {discountPct}%</span>
-                  </div>
-
-                  <div className="absolute bottom-2 left-3 right-3 sm:bottom-3 sm:left-4 sm:right-4 text-white">
-                    <h3 className="text-xs sm:text-lg font-black uppercase tracking-wide truncate drop-shadow">
-                      {game.title}
-                    </h3>
-                  </div>
+        {/* Grouped A-Z Sections */}
+        {visibleAzGroups.length === 0 ? (
+          <div className="bg-[#FCFBF6] border border-dashed border-[#D1D5DB] rounded-2xl p-8 text-center space-y-2">
+            <Gamepad2 className="w-8 h-8 text-gray-400 mx-auto" />
+            <p className="text-xs sm:text-sm font-bold text-gray-900 uppercase">
+              No Games Found
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAzSearch('');
+                setAzPlatform('all');
+                setSelectedLetter('ALL');
+              }}
+              className="text-xs font-bold text-[#0B2D5B] underline cursor-pointer"
+            >
+              Reset Catalogue Filters
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-6 sm:space-y-8">
+            {visibleAzGroups.map(([letter, games]) => (
+              <div key={letter} className="space-y-2.5 sm:space-y-3.5">
+                {/* Circular Letter Badge Header */}
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#0B2D5B] text-white font-black text-xs sm:text-sm flex items-center justify-center shadow-sm shrink-0">
+                    {letter}
+                  </span>
+                  <div className="h-px flex-1 bg-[#E5E7EB]" />
+                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#6B7280] bg-[#FCFBF6] border border-[#E5E7EB] px-2.5 py-0.5 sm:py-1 rounded-full shrink-0">
+                    {games.length} {games.length === 1 ? 'Game' : 'Games'}
+                  </span>
                 </div>
 
-                <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between gap-2.5 sm:gap-4">
-                  <div className="hidden sm:block space-y-2">
-                    <p className="text-xs text-[#4B5563] leading-relaxed line-clamp-2">
-                      {(
-                        game.description ||
-                        `Special rental deal on ${game.title}. Choose 1, 2, or 3 months Primary or Secondary access with instant QR code setup.`
-                      ).replace(/<[^>]*>?/gm, '')}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937]">
-                        Primary &amp; Secondary
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937]">
-                        1–3 Months Rent
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="sm:pt-3 sm:border-t sm:border-[#E5E7EB] flex items-center justify-between gap-2">
-                    <div className="flex items-baseline gap-1.5 sm:gap-2">
-                      <span className="text-sm sm:text-xl font-black text-gray-900">₹{currentNum}</span>
-                      <span className="text-[10px] sm:text-xs font-bold text-red-400 line-through">₹{origNum}</span>
-                    </div>
-
-                    <span className="px-2.5 py-1 sm:px-4 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 group-hover:bg-emerald-600 text-white text-[9px] sm:text-[11px] font-bold uppercase tracking-wider transition-colors shadow-xs">
-                      View Offer
-                    </span>
-                  </div>
+                <div
+                  className={
+                    isCompactAzMobile
+                      ? 'flex overflow-x-auto snap-x snap-mandatory gap-2.5 pb-1 hide-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-4 md:gap-5 sm:overflow-visible'
+                      : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4 md:gap-5'
+                  }
+                >
+                  {games.map((game, idx) => (
+                    <GameCatalogueCard
+                      key={game.title}
+                      game={game}
+                      idx={idx}
+                      horizontalOnMobile={isCompactAzMobile}
+                      onSelect={handleSelectGame}
+                    />
+                  ))}
                 </div>
-              </motion.div>
-            );
-          })}
-        </div>
+              </div>
+            ))}
+
+            {hiddenGroupCount > 0 && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAllLetterGroups(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gray-900 hover:bg-[#0B2D5B] text-white text-xs font-bold uppercase tracking-wider shadow-md transition-colors cursor-pointer"
+                >
+                  <span>Show All A–Z Letters ({hiddenGroupCount} more sections)</span>
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
-      {/* 3. CUSTOMER REVIEWS SECTION */}
+      {/* 2. PS PLUS & OTHER SUBSCRIPTIONS SECTION */}
+      <Suspense fallback={null}>
+        <section>
+          <Subscriptions embedded />
+        </section>
+
+        {/* 3. HOW IT WORKS SECTION */}
+        <section>
+          <HowItWorks embedded />
+        </section>
+      </Suspense>
+
+      {/* 4. CUSTOMER REVIEWS SECTION */}
       <section>
-        <div className="flex items-center justify-between gap-2 mb-3 sm:mb-6">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div className="w-1 sm:w-1.5 h-4 sm:h-5 bg-emerald-500 rounded-full shrink-0" />
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <Star className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" fill="currentColor" />
-              <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
-                Customer Reviews
-              </h2>
-              <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black shrink-0">
-                {avgRating} ★
-              </span>
+        <div className="flex items-center justify-between gap-2 mb-3.5 sm:mb-6">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-1 sm:w-1.5 h-5 sm:h-7 bg-emerald-500 rounded-full shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Star className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" fill="currentColor" />
+                <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                  Customer Reviews
+                </h2>
+                <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black shrink-0">
+                  {avgRating} ★
+                </span>
+              </div>
+              <p className="hidden sm:block text-xs text-[#6B7280] font-medium mt-0.5">
+                Verified feedback from PlayStation gamers across India
+              </p>
             </div>
           </div>
 
@@ -322,7 +351,7 @@ export default function HomeSections() {
           {displayedReviews.map((rev) => (
             <div
               key={rev.id}
-              className="w-[74vw] sm:w-[300px] md:w-[320px] shrink-0 snap-start bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 shadow-xs sm:shadow-sm flex flex-col justify-between gap-2.5 sm:gap-3"
+              className="w-[74vw] sm:w-[300px] md:w-[320px] shrink-0 snap-start bg-[#FCFBF6] border border-[#E5E7EB] hover:border-[#D1D5DB] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 shadow-xs sm:shadow-sm flex flex-col justify-between gap-2.5 sm:gap-3 transition-colors"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
