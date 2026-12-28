@@ -6,7 +6,7 @@ import { getGameCoverUrl } from '../utils/image';
 import { BrandMark } from './BrandLogo';
 
 // FIXED: Dynamically load the API URL from Vercel Environment Variables
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://store-vault-backend.onrender.com';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://gamers-paradise-umzl.onrender.com';
 
 export default function AdminDashboard() {
   const { catalog, heroOrder, setHeroOrder, updateGame, addGame, removeGame, reorderCatalog, resetCatalog, setIsAdmin, collections, updateCollection, addCollection, removeCollection, bundleDiscounts, updateBundleDiscounts, showToast, setConfirmReq, globalTagColors, updateGlobalTagColors } = useStore();

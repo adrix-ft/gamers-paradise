@@ -13,5 +13,5 @@ jobs:
       - name: Ping Backend API
         run: |
           echo "Pinging the Render backend API..."
-          curl -s -o /dev/null -w "HTTP Status: %{http_code}\n" https://amin-game-store-backend.onrender.com/api/products
+          curl -s -o /dev/null -w "HTTP Status: %{http_code}\n" https://gamers-paradise-umzl.onrender.com/api/products
           echo "This keeps Render from suspending for too long and queries Supabase to keep the database active!"
