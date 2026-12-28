@@ -308,9 +308,11 @@ export default function HomeSections() {
                 <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
                   Customer Reviews
                 </h2>
-                <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black shrink-0">
-                  {avgRating} ★
-                </span>
+                {displayedReviews.length > 0 && (
+                  <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black shrink-0">
+                    {avgRating} ★
+                  </span>
+                )}
               </div>
               <p className="hidden sm:block text-xs text-[#6B7280] font-medium mt-0.5">
                 Verified feedback from PlayStation gamers across India
@@ -345,6 +347,21 @@ export default function HomeSections() {
           </div>
         </div>
 
+        {displayedReviews.length === 0 ? (
+          <div className="bg-[#FCFBF6] border border-dashed border-[#D1D5DB] rounded-2xl p-6 sm:p-8 text-center space-y-2">
+            <p className="text-xs sm:text-sm font-bold text-gray-900">
+              No customer reviews yet.
+            </p>
+            <button
+              type="button"
+              onClick={handleOpenReviews}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-900 hover:bg-[#0B2D5B] text-white text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+            >
+              <span>Write the First Review</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
         <div
           ref={reviewsScrollRef}
           className="flex overflow-x-auto snap-x snap-mandatory gap-3 sm:gap-5 pb-2 sm:pb-4 hide-scrollbar sm:custom-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0"
@@ -411,6 +428,7 @@ export default function HomeSections() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {previewPhoto && (
