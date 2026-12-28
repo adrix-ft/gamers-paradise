@@ -14,7 +14,7 @@ import {
   Phone,
   FileSpreadsheet,
 } from 'lucide-react';
-import { useStore, Game, matchesPlatform } from '../context/StoreContext';
+import { useStore, Game, matchesPlatform, isGameAvailable } from '../context/StoreContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -110,7 +110,7 @@ export default function Navbar() {
 
   const searchResults = useMemo(() => {
     const sourceList = catalog.filter(
-      game => !game.categories?.some(cat => cat.toLowerCase() === 'bundles') && matchesPlatform(game.categories, 'PS')
+      game => isGameAvailable(game) && !game.categories?.some(cat => cat.toLowerCase() === 'bundles') && matchesPlatform(game.categories, 'PS')
     );
     if (!searchQuery.trim()) {
       return sourceList.filter(game => game.showInHero || game.onSale).slice(0, 6);

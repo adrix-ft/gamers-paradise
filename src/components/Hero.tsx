@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useStore, matchesPlatform } from '../context/StoreContext';
+import { useStore, matchesPlatform, isGameAvailable } from '../context/StoreContext';
 import { FALLBACK_COVER_SVG, getGameCoverUrl } from '../utils/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShoppingCart, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -9,16 +9,18 @@ export default function Hero() {
   const { catalog, heroOrder, catalogLoaded, setSelectedCategory } = useStore();
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // 1. Initial filter: Must be showInHero AND match PlayStation from our database
+  // 1. Initial filter: Must be available, showInHero AND match PlayStation from our database
   let heroGames = catalog.filter(game => {
+    if (!isGameAvailable(game)) return false;
     if (!game.showInHero) return false;
     if (!matchesPlatform(game.categories, 'PS')) return false;
     return true;
   });
 
-  // 2. Fallback logic: grab top 5 PlayStation games on sale from our database
+  // 2. Fallback logic: grab top 5 available PlayStation games on sale from our database
   if (heroGames.length === 0) {
     heroGames = catalog.filter(game => {
+      if (!isGameAvailable(game)) return false;
       if (!matchesPlatform(game.categories, 'PS')) return false;
       return true;
     }).sort((a, b) => (b.onSale ? 1 : 0) - (a.onSale ? 1 : 0)).slice(0, 5);

@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { useStore } from '../context/StoreContext';
+import { useStore, isGameAvailable } from '../context/StoreContext';
 import { FALLBACK_COVER_SVG, buildWhatsAppOrderUrl, getGameCoverUrl } from '../utils/image';
 import { normalizeGameKey, stripPlatformSuffix } from '../utils/sheetAvailability';
 import {
@@ -42,8 +42,50 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     );
   }, [catalog, gameTitle]);
 
-  const hasPS5 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS5'));
-  const hasPS4 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS4'));
+  const parseNum = (val?: string) => parseInt((val || '').replace(/[^0-9]/g, ''), 10) || 0;
+
+  const consolePricing = useMemo(() => {
+    const variants = game?.variants || [];
+    const findExact = (label: string) => {
+      const target = label.toLowerCase();
+      return parseNum(variants.find((v) => v.name.trim().toLowerCase() === target)?.price);
+    };
+    const ps5Primary = findExact('PS5 Primary');
+    const ps5Secondary = findExact('PS5 Secondary');
+    const ps4Primary = findExact('PS4 Primary');
+    const ps4Secondary = findExact('PS4 Secondary');
+    const hasConsoleSpecific =
+      ps5Primary > 0 || ps5Secondary > 0 || ps4Primary > 0 || ps4Secondary > 0;
+
+    if (hasConsoleSpecific) {
+      return {
+        hasConsoleSpecific: true,
+        PS5: { primary: ps5Primary, secondary: ps5Secondary },
+        PS4: { primary: ps4Primary, secondary: ps4Secondary },
+      };
+    }
+
+    // Legacy fallback for games without console-specific Excel variants
+    const genericPrimary = parseNum(
+      variants.find((v) => v.name.toLowerCase().includes('primary'))?.price
+    );
+    const genericSecondary = parseNum(
+      variants.find((v) => v.name.toLowerCase().includes('secondary'))?.price
+    );
+    const fallbackBase = parseNum(game?.rentPrice) || parseNum(game?.price) || 299;
+    const pPrice = genericPrimary || fallbackBase;
+    const sPrice = genericSecondary || parseNum(game?.rentPrice) || fallbackBase;
+    const catPS5 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS5'));
+    const catPS4 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS4'));
+    return {
+      hasConsoleSpecific: false,
+      PS5: { primary: catPS5 || !catPS4 ? pPrice : 0, secondary: catPS5 || !catPS4 ? sPrice : 0 },
+      PS4: { primary: catPS4 ? pPrice : 0, secondary: catPS4 ? sPrice : 0 },
+    };
+  }, [game]);
+
+  const hasPS5 = consolePricing.PS5.primary > 0 || consolePricing.PS5.secondary > 0;
+  const hasPS4 = consolePricing.PS4.primary > 0 || consolePricing.PS4.secondary > 0;
 
   const [selectedConsole, setSelectedConsole] = useState<'PS5' | 'PS4'>(hasPS5 ? 'PS5' : 'PS4');
   const [rentAccessType, setRentAccessType] = useState<'primary' | 'secondary'>('primary');
@@ -58,10 +100,29 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   const [steamStorePrice, setSteamStorePrice] = useState<string>('');
   const [steamHeaderImage, setSteamHeaderImage] = useState<string>('');
 
+  // Keep selected console & access valid whenever the game or console changes
+  useEffect(() => {
+    const nextConsole: 'PS5' | 'PS4' =
+      hasPS5 && hasPS4 ? selectedConsole : hasPS5 ? 'PS5' : 'PS4';
+    if (nextConsole !== selectedConsole) {
+      setSelectedConsole(nextConsole);
+    }
+    const prices = consolePricing[nextConsole];
+    if (rentAccessType === 'primary' && prices.primary <= 0 && prices.secondary > 0) {
+      setRentAccessType('secondary');
+    } else if (rentAccessType === 'secondary' && prices.secondary <= 0 && prices.primary > 0) {
+      setRentAccessType('primary');
+    }
+  }, [consolePricing, hasPS5, hasPS4, selectedConsole, rentAccessType]);
+
   useEffect(() => {
     window.scrollTo(0, 0);
-    setSelectedConsole(hasPS5 ? 'PS5' : 'PS4');
-    setRentAccessType('primary');
+    const initConsole: 'PS5' | 'PS4' = hasPS5 ? 'PS5' : 'PS4';
+    setSelectedConsole(initConsole);
+    const initPrices = consolePricing[initConsole];
+    setRentAccessType(
+      initPrices.primary > 0 ? 'primary' : initPrices.secondary > 0 ? 'secondary' : 'primary'
+    );
     setRentMonths(1);
     setSelectedImage(null);
     setIsAboutExpanded(false);
@@ -110,7 +171,12 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     if (!game) return [];
     const genreLower = (game.genre || '').toLowerCase();
     const firstWord = game.title.split(/\s+/)[0]?.toLowerCase() || '';
-    const pool = catalog.filter((g) => !g.categories?.some((c) => c.toLowerCase() === 'bundles') && g.categories?.some((c) => String(c).toUpperCase().includes('PS')));
+    const pool = catalog.filter(
+      (g) =>
+        isGameAvailable(g) &&
+        !g.categories?.some((c) => c.toLowerCase() === 'bundles') &&
+        g.categories?.some((c) => String(c).toUpperCase().includes('PS'))
+    );
     return pool
       .filter((g) => g.title !== game.title)
       .map((g) => {
@@ -159,22 +225,26 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
       ? displayScreenshots[0]
       : game.customCoverUrl || steamHeaderImage || getGameCoverUrl(game.title));
 
-  // Derive Primary & Secondary monthly prices from our database game variants/rentPrice/price
-  const parseNum = (val?: string) => parseInt((val || '').replace(/[^0-9]/g, ''), 10) || 0;
-  const primaryVariantPrice = parseNum(
-    game.variants?.find((v) => v.name.toLowerCase().includes('primary'))?.price
-  );
-  const secondaryVariantPrice = parseNum(
-    game.variants?.find((v) => v.name.toLowerCase().includes('secondary'))?.price
-  );
-  const fallbackBase = parseNum(game.rentPrice) || parseNum(game.price) || 299;
-  const primaryMonthlyPrice = primaryVariantPrice || fallbackBase;
-  const secondaryMonthlyPrice = secondaryVariantPrice || parseNum(game.rentPrice) || fallbackBase;
+  // Exact per-console + per-access monthly prices from database variants
+  const gameIsAvailable = isGameAvailable(game);
+  const selectedConsolePrices = consolePricing[selectedConsole];
+  const primaryMonthlyPrice = selectedConsolePrices.primary;
+  const secondaryMonthlyPrice = selectedConsolePrices.secondary;
+  const hasPrimaryOption = primaryMonthlyPrice > 0;
+  const hasSecondaryOption = secondaryMonthlyPrice > 0;
 
+  const activeAccessType: 'primary' | 'secondary' =
+    rentAccessType === 'primary' && hasPrimaryOption
+      ? 'primary'
+      : rentAccessType === 'secondary' && hasSecondaryOption
+      ? 'secondary'
+      : hasPrimaryOption
+      ? 'primary'
+      : 'secondary';
   const activeMonthlyPrice =
-    rentAccessType === 'primary' ? primaryMonthlyPrice : secondaryMonthlyPrice;
+    activeAccessType === 'primary' ? primaryMonthlyPrice : secondaryMonthlyPrice;
   const totalRentPrice = activeMonthlyPrice * rentMonths;
-  const accessLabel = rentAccessType === 'primary' ? 'Primary' : 'Secondary';
+  const accessLabel = activeAccessType === 'primary' ? 'Primary' : 'Secondary';
   const periodLabel = `${rentMonths} Month${rentMonths > 1 ? 's' : ''}`;
   const cartItemTitle = `${game.title} (${selectedConsole} ${accessLabel} - ${periodLabel})`;
   const inCart = cart.some((item) => item.title === cartItemTitle);
@@ -191,9 +261,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     categories: Array.from(new Set([...(game.categories || []), selectedConsole])),
   };
 
-  const whatsappUrl = buildWhatsAppOrderUrl(
-    `Hi! I want to rent *${game.title}*\n• Console: ${selectedConsole}\n• Access: ${accessLabel}\n• Duration: ${periodLabel}\n• Price: ₹${totalRentPrice}`
-  );
+  const whatsappUrl = gameIsAvailable
+    ? buildWhatsAppOrderUrl(
+        `Hi! I want to rent *${game.title}*\n• Console: ${selectedConsole}\n• Access: ${accessLabel}\n• Duration: ${periodLabel}\n• Price: ₹${totalRentPrice}`
+      )
+    : buildWhatsAppOrderUrl(
+        `Hi! Is *${game.title}* currently available for rent? Please let me know when a slot opens.`
+      );
 
   return (
     <div className="relative w-full pb-10 sm:pb-20">
@@ -280,182 +354,224 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             transition={{ delay: 0.15 }}
             className="bg-gradient-to-b from-[#FCFBF6] to-[#F5F4EE] border border-[#E5E7EB] p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg lg:sticky lg:top-[100px] space-y-3.5 sm:space-y-6"
           >
-            {/* Console Selector */}
-            {hasPS5 && hasPS4 && (
-              <div className="flex p-1 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
-                {(['PS5', 'PS4'] as const).map((plat) => (
-                  <button
-                    key={plat}
-                    type="button"
-                    onClick={() => setSelectedConsole(plat)}
-                    className={`flex-1 py-1.5 sm:py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
-                      selectedConsole === plat
-                        ? 'bg-[#E5E7EB] text-gray-900 shadow-sm'
-                        : 'text-[#4B5563] hover:text-[#1F2937]'
-                    }`}
-                  >
-                    {plat}
-                  </button>
-                ))}
+            {/* Unavailable notice if opened directly */}
+            {!gameIsAvailable && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[11px] sm:text-xs font-bold text-amber-900">
+                Currently out of stock / unavailable for rent. Message us on WhatsApp to check when a slot opens.
               </div>
             )}
 
-            {/* 1. Primary vs Secondary Access */}
-            <div className="space-y-2">
-              <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
-                Select Access Type
-              </h3>
-
-              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-                {/* Primary Option */}
-                <div
-                  onClick={() => setRentAccessType('primary')}
-                  className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
-                    rentAccessType === 'primary'
-                      ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
-                      : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div
-                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        rentAccessType === 'primary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+            {/* Console Selector */}
+            {hasPS5 && hasPS4 ? (
+              <div className="space-y-1.5">
+                <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                  Select Platform
+                </h3>
+                <div className="flex p-1 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
+                  {(['PS5', 'PS4'] as const).map((plat) => (
+                    <button
+                      key={plat}
+                      type="button"
+                      onClick={() => {
+                        setSelectedConsole(plat);
+                        const p = consolePricing[plat];
+                        if (p.primary > 0 && p.secondary <= 0) setRentAccessType('primary');
+                        else if (p.secondary > 0 && p.primary <= 0) setRentAccessType('secondary');
+                      }}
+                      className={`flex-1 py-1.5 sm:py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                        selectedConsole === plat
+                          ? 'bg-[#E5E7EB] text-gray-900 shadow-sm'
+                          : 'text-[#4B5563] hover:text-[#1F2937]'
                       }`}
                     >
-                      {rentAccessType === 'primary' && (
-                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
-                        Primary
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setInfoVariant('primary');
-                        }}
-                        className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
-                        title="What is Primary Access?"
-                      >
-                        <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
-                    ₹{primaryMonthlyPrice}
-                  </span>
-                </div>
-
-                {/* Secondary Option */}
-                <div
-                  onClick={() => setRentAccessType('secondary')}
-                  className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
-                    rentAccessType === 'secondary'
-                      ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
-                      : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div
-                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        rentAccessType === 'secondary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
-                      }`}
-                    >
-                      {rentAccessType === 'secondary' && (
-                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
-                        Secondary
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setInfoVariant('secondary');
-                        }}
-                        className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
-                        title="What is Secondary Access?"
-                      >
-                        <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
-                    ₹{secondaryMonthlyPrice}
-                  </span>
+                      {plat}
+                    </button>
+                  ))}
                 </div>
               </div>
-            </div>
+            ) : (hasPS5 || hasPS4) && (
+              <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
+                <span className="font-black text-[#4B5563] uppercase tracking-widest">Platform</span>
+                <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-black uppercase tracking-wider">
+                  {hasPS5 ? 'PS5' : 'PS4'} Only
+                </span>
+              </div>
+            )}
+
+            {/* 1. Primary vs Secondary Access (only show available options for this console) */}
+            {(hasPrimaryOption || hasSecondaryOption) && (
+              <div className="space-y-2">
+                <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                  Select Access Type
+                </h3>
+
+                <div className={`grid ${hasPrimaryOption && hasSecondaryOption ? 'grid-cols-2 lg:grid-cols-1' : 'grid-cols-1'} gap-2`}>
+                  {/* Primary Option */}
+                  {hasPrimaryOption && (
+                    <div
+                      onClick={() => setRentAccessType('primary')}
+                      className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        activeAccessType === 'primary'
+                          ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
+                          : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            activeAccessType === 'primary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+                          }`}
+                        >
+                          {activeAccessType === 'primary' && (
+                            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
+                            Primary
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInfoVariant('primary');
+                            }}
+                            className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
+                            title="What is Primary Access?"
+                          >
+                            <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
+                        ₹{primaryMonthlyPrice}/mo
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Secondary Option */}
+                  {hasSecondaryOption && (
+                    <div
+                      onClick={() => setRentAccessType('secondary')}
+                      className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        activeAccessType === 'secondary'
+                          ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
+                          : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <div
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            activeAccessType === 'secondary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+                          }`}
+                        >
+                          {activeAccessType === 'secondary' && (
+                            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
+                            Secondary
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInfoVariant('secondary');
+                            }}
+                            className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
+                            title="What is Secondary Access?"
+                          >
+                            <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
+                        ₹{secondaryMonthlyPrice}/mo
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* 2. Duration Selection (1 Month, 2 Months, 3 Months Rent) */}
-            <div className="space-y-1.5 sm:space-y-2.5">
-              <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
-                Rent Duration
-              </h3>
-              <div className="grid grid-cols-3 gap-2">
-                {([1, 2, 3] as const).map((months) => {
-                  const priceForMonths = activeMonthlyPrice * months;
-                  const active = rentMonths === months;
-                  return (
-                    <button
-                      key={months}
-                      type="button"
-                      onClick={() => setRentMonths(months)}
-                      className={`py-2 px-1.5 sm:py-2.5 sm:px-2 rounded-xl border text-center transition-all cursor-pointer ${
-                        active
-                          ? 'bg-gray-900 text-white border-gray-900 shadow-md'
-                          : 'bg-[#FCFBF6] text-gray-900 border-[#E5E7EB] hover:border-[#D1D5DB]'
-                      }`}
-                    >
-                      <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider opacity-80">
-                        {months} Mo{months > 1 ? 's' : ''}
-                      </div>
-                      <div className="text-xs sm:text-sm font-black mt-0.5">₹{priceForMonths}</div>
-                    </button>
-                  );
-                })}
+            {gameIsAvailable && activeMonthlyPrice > 0 && (
+              <div className="space-y-1.5 sm:space-y-2.5">
+                <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                  Rent Duration
+                </h3>
+                <div className="grid grid-cols-3 gap-2">
+                  {([1, 2, 3] as const).map((months) => {
+                    const priceForMonths = activeMonthlyPrice * months;
+                    const active = rentMonths === months;
+                    return (
+                      <button
+                        key={months}
+                        type="button"
+                        onClick={() => setRentMonths(months)}
+                        className={`py-2 px-1.5 sm:py-2.5 sm:px-2 rounded-xl border text-center transition-all cursor-pointer ${
+                          active
+                            ? 'bg-gray-900 text-white border-gray-900 shadow-md'
+                            : 'bg-[#FCFBF6] text-gray-900 border-[#E5E7EB] hover:border-[#D1D5DB]'
+                        }`}
+                      >
+                        <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider opacity-80">
+                          {months} Mo{months > 1 ? 's' : ''}
+                        </div>
+                        <div className="text-xs sm:text-sm font-black mt-0.5">₹{priceForMonths}</div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Price & Official Store Price + Buttons */}
             <div className="pt-2.5 border-t border-[#E5E7EB] space-y-2.5 sm:space-y-3">
-              <div className="flex justify-between items-end">
-                <div>
-                  <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
-                    <h3 className="text-[10px] sm:text-xs font-black text-[#4B5563] uppercase tracking-widest">
-                      {accessLabel} • {periodLabel}
-                    </h3>
-                    <span className="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-widest border bg-blue-50 text-blue-600 border-blue-200">
-                      {selectedConsole}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl sm:text-4xl font-black text-gray-900">₹{totalRentPrice}</span>
-                    {officialStorePrice && (
-                      <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
-                        Store: {officialStorePrice}
+              {gameIsAvailable && activeMonthlyPrice > 0 && (
+                <div className="flex justify-between items-end">
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
+                      <h3 className="text-[10px] sm:text-xs font-black text-[#4B5563] uppercase tracking-widest">
+                        {accessLabel} • {periodLabel}
+                      </h3>
+                      <span className="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-widest border bg-blue-50 text-blue-600 border-blue-200">
+                        {selectedConsole}
                       </span>
-                    )}
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl sm:text-4xl font-black text-gray-900">₹{totalRentPrice}</span>
+                      {officialStorePrice && (
+                        <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
+                          Store: {officialStorePrice}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
                 <button
-                  onClick={() => !inCart && addToCart(rentGameToAdd, 'rent')}
-                  disabled={inCart}
+                  onClick={() => gameIsAvailable && !inCart && addToCart(rentGameToAdd, 'rent')}
+                  disabled={inCart || !gameIsAvailable || activeMonthlyPrice <= 0}
                   className={`w-full py-3 sm:py-4 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md sm:shadow-lg ${
-                    inCart
+                    !gameIsAvailable || activeMonthlyPrice <= 0
+                      ? 'bg-gray-200 text-gray-500 border border-transparent cursor-not-allowed shadow-inner'
+                      : inCart
                       ? 'bg-gray-200 text-gray-500 border border-transparent cursor-default shadow-inner'
                       : 'bg-gray-900 hover:bg-gray-800 text-white border border-transparent hover:scale-[1.02] active:scale-95 cursor-pointer'
                   }`}
                 >
                   {inCart ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />}
-                  <span>{inCart ? 'In Cart' : 'Add To Cart'}</span>
+                  <span>
+                    {!gameIsAvailable || activeMonthlyPrice <= 0
+                      ? 'Unavailable'
+                      : inCart
+                      ? 'In Cart'
+                      : 'Add To Cart'}
+                  </span>
                 </button>
 
                 <a
@@ -466,7 +582,9 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span className="sm:hidden">WhatsApp</span>
-                  <span className="hidden sm:inline">Order on WhatsApp</span>
+                  <span className="hidden sm:inline">
+                    {gameIsAvailable ? 'Order on WhatsApp' : 'Ask Availability'}
+                  </span>
                 </a>
               </div>
 

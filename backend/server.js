@@ -281,19 +281,59 @@ app.get('/api/products', async (req, res) => {
   }
 });
 
+const PRODUCT_DB_COLUMNS = [
+  'title',
+  'price',
+  'originalPrice',
+  'onSale',
+  'categories',
+  'description',
+  'customCoverUrl',
+  'showInHero',
+  'isFeaturedPromo',
+  'isPlayerReview',
+  'trailer',
+  'isRentable',
+  'rentPrice',
+  'variants',
+  'screenshots',
+  'sysReqMinimum',
+  'sysReqRecommended',
+  'horizontalCoverUrl',
+];
+
+function pickProductDbFields(body) {
+  const clean = {};
+  for (const col of PRODUCT_DB_COLUMNS) {
+    if (body[col] !== undefined) {
+      clean[col] = body[col];
+    }
+  }
+  return clean;
+}
+
 app.post('/api/products', async (req, res) => {
   try {
-    const { customTags, tagColors, releaseDate, ...dbGame } = req.body;
+    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice } = req.body;
+    const dbGame = pickProductDbFields(req.body);
     const { data, error } = await supabase.from('products').insert([dbGame]).select();
     if (error) throw error;
     
     const inserted = data[0];
     const extraData = await getSetting('gameExtraData', {}, gameExtraPath);
-    extraData[inserted.title] = { customTags, tagColors, releaseDate };
+    const nextExtra = {
+      ...(extraData[inserted.title] || {}),
+      ...(customTags !== undefined ? { customTags } : {}),
+      ...(tagColors !== undefined ? { tagColors } : {}),
+      ...(releaseDate !== undefined ? { releaseDate } : {}),
+      ...(isAvailable !== undefined ? { isAvailable } : { isAvailable: true }),
+      ...(officialStorePrice !== undefined ? { officialStorePrice } : {}),
+    };
+    extraData[inserted.title] = nextExtra;
     await setSetting('gameExtraData', extraData, gameExtraPath);
     
     cachedProducts = null;
-    res.json({ ...inserted, customTags, tagColors, releaseDate });
+    res.json({ ...inserted, ...nextExtra });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -302,17 +342,30 @@ app.post('/api/products', async (req, res) => {
 app.put('/api/products/:title', async (req, res) => {
   try {
     const title = decodeURIComponent(req.params.title);
-    const { customTags, tagColors, releaseDate, ...dbGame } = req.body;
+    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice } = req.body;
+    const dbGame = pickProductDbFields(req.body);
     const { data, error } = await supabase
       .from('products')
       .update(dbGame)
       .eq('title', title)
       .select();
     if (error) throw error;
+    if (!data || data.length === 0) {
+      return res.status(404).json({ error: `Product "${title}" not found in database` });
+    }
     
     const updated = data[0];
     const extraData = await getSetting('gameExtraData', {}, gameExtraPath);
-    extraData[updated.title] = { customTags, tagColors, releaseDate };
+    const prevExtra = extraData[title] || {};
+    const nextExtra = {
+      ...prevExtra,
+      ...(customTags !== undefined ? { customTags } : {}),
+      ...(tagColors !== undefined ? { tagColors } : {}),
+      ...(releaseDate !== undefined ? { releaseDate } : {}),
+      ...(isAvailable !== undefined ? { isAvailable } : {}),
+      ...(officialStorePrice !== undefined ? { officialStorePrice } : {}),
+    };
+    extraData[updated.title] = nextExtra;
     
     // If title changed, clean up old title
     if (updated.title !== title) {
@@ -321,7 +374,7 @@ app.put('/api/products/:title', async (req, res) => {
     await setSetting('gameExtraData', extraData, gameExtraPath);
     
     cachedProducts = null;
-    res.json({ ...updated, customTags, tagColors, releaseDate });
+    res.json({ ...updated, ...nextExtra });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -355,8 +408,11 @@ app.get('/api/upcoming', async (req, res) => {
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    res.json(data);
+    if (error) {
+      if (error.code === 'PGRST205') return res.json([]);
+      throw error;
+    }
+    res.json(data || []);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

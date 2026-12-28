@@ -9,7 +9,7 @@ import {
   Gamepad2,
   FileSpreadsheet,
 } from 'lucide-react';
-import { useStore, matchesPlatform } from '../context/StoreContext';
+import { useStore, matchesPlatform, isGameAvailable } from '../context/StoreContext';
 import { LIVE_SHEET_URL } from '../utils/image';
 import { getDbGamePriceNum, selectExclusiveOfferGames } from '../utils/offers';
 import {
@@ -54,6 +54,7 @@ export default function ShopGames() {
   const dbGames = useMemo(() => {
     return catalog.filter(
       (g) =>
+        isGameAvailable(g) &&
         !g.categories?.some((c) => c.toLowerCase() === 'bundles') &&
         matchesPlatform(g.categories, 'PS')
     );

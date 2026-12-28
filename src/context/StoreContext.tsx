@@ -46,7 +46,10 @@ export type Game = {
   sysReqMinimum?: string;
   sysReqRecommended?: string;
   isFromSheet?: boolean;
+  isAvailable?: boolean;
 };
+
+export const isGameAvailable = (game: Game): boolean => game.isAvailable !== false;
 
 export const isPlayStationPlatform = (filter?: string): boolean => {
   if (!filter) return false;
@@ -161,6 +164,16 @@ type StoreContextType = {
 };
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
+
+const safeSetLocalStorage = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    if (key === 'amin_game_catalog') {
+      try { localStorage.removeItem(key); } catch {}
+    }
+  }
+};
 
 // FIXED: Dynamically load the API URL from Vercel Environment Variables
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://gamers-paradise-umzl.onrender.com';
@@ -519,12 +532,12 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
             const heroOrderTitles = await heroOrderRes.json();
             if (Array.isArray(heroOrderTitles)) {
               setHeroOrderState(heroOrderTitles);
-              localStorage.setItem('amin_hero_order', JSON.stringify(heroOrderTitles));
+              safeSetLocalStorage('amin_hero_order', JSON.stringify(heroOrderTitles));
             }
           }
           
           setCatalog(data);
-          localStorage.setItem('amin_game_catalog', JSON.stringify(data));
+          safeSetLocalStorage('amin_game_catalog', JSON.stringify(data));
         }
         setCatalogLoaded(true);
       } catch (error) {
@@ -534,8 +547,8 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
     fetchGames();
   }, []);
 
-  useEffect(() => { localStorage.setItem('gaming_cart', JSON.stringify(cart)); }, [cart]);
-  useEffect(() => { localStorage.setItem('gaming_admin', isAdmin.toString()); }, [isAdmin]);
+  useEffect(() => { safeSetLocalStorage('gaming_cart', JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { safeSetLocalStorage('gaming_admin', isAdmin.toString()); }, [isAdmin]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
@@ -607,37 +620,63 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   const clearCart = () => setCart([]);
 
   const updateGame = async (oldTitle: string, updatedGame: Game) => {
-    setCatalog(prev => {
-      const nextCatalog = prev.map(game => game.title === oldTitle ? updatedGame : game);
-      localStorage.setItem('amin_game_catalog', JSON.stringify(nextCatalog));
-      return nextCatalog;
-    });
+    const nextCatalog = catalog.map(game => game.title === oldTitle ? updatedGame : game);
+    setCatalog(nextCatalog);
+    safeSetLocalStorage('amin_game_catalog', JSON.stringify(nextCatalog));
     setCart(prev => prev.map(item => item.title === oldTitle ? updatedGame : item));
-    try { await fetch(`${API_BASE_URL}/api/products/${encodeURIComponent(oldTitle)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updatedGame) }); } catch (err) {}
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products/${encodeURIComponent(oldTitle)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedGame)
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        showToast(body.error || `Failed to save ${oldTitle} (${res.status})`, 'error');
+      }
+    } catch (err) {
+      showToast(`Network error saving ${oldTitle}`, 'error');
+    }
   };
 
   const addGame = async (game: Game) => {
-    setCatalog(prev => {
-      const nextCatalog = [game, ...prev];
-      localStorage.setItem('amin_game_catalog', JSON.stringify(nextCatalog));
-      return nextCatalog;
-    });
-    try { await fetch(`${API_BASE_URL}/api/products`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(game) }); } catch (err) {}
+    const nextCatalog = [game, ...catalog];
+    setCatalog(nextCatalog);
+    safeSetLocalStorage('amin_game_catalog', JSON.stringify(nextCatalog));
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(game)
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        showToast(body.error || `Failed to add ${game.title} (${res.status})`, 'error');
+      }
+    } catch (err) {
+      showToast(`Network error adding ${game.title}`, 'error');
+    }
   };
 
   const removeGame = async (title: string) => {
-    setCatalog(prev => {
-      const nextCatalog = prev.filter(game => game.title !== title);
-      localStorage.setItem('amin_game_catalog', JSON.stringify(nextCatalog));
-      return nextCatalog;
-    });
+    const nextCatalog = catalog.filter(game => game.title !== title);
+    setCatalog(nextCatalog);
+    safeSetLocalStorage('amin_game_catalog', JSON.stringify(nextCatalog));
     setCart(prev => prev.filter(item => item.title !== title));
-    try { await fetch(`${API_BASE_URL}/api/products/${encodeURIComponent(title)}`, { method: 'DELETE' }); } catch (err) {}
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products/${encodeURIComponent(title)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        showToast(body.error || `Failed to remove ${title} (${res.status})`, 'error');
+      }
+    } catch (err) {
+      showToast(`Network error removing ${title}`, 'error');
+    }
   };
 
   const reorderCatalog = async (reorderedGames: Game[]) => {
     setCatalog(reorderedGames);
-    localStorage.setItem('amin_game_catalog', JSON.stringify(reorderedGames));
+    safeSetLocalStorage('amin_game_catalog', JSON.stringify(reorderedGames));
     try {
       const orderTitles = reorderedGames.map(g => g.title);
       await fetch(`${API_BASE_URL}/api/products/order`, {
@@ -652,7 +691,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
 
   const resetCatalog = () => {
     setCatalog([]);
-    localStorage.setItem('amin_game_catalog', JSON.stringify([]));
+    safeSetLocalStorage('amin_game_catalog', JSON.stringify([]));
     setCart([]);
   };
 
@@ -667,10 +706,10 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
 
   const refreshSheetAvailability = useCallback(async () => {}, []);
 
-  // Use strictly the games from our database (catalog)
+  // Use strictly the available games from our database (catalog)
   const mergedShopGames = useMemo<Game[]>(() => {
     return catalog.filter(
-      g => !g.categories?.some(c => c.toLowerCase() === 'bundles')
+      g => !g.categories?.some(c => c.toLowerCase() === 'bundles') && isGameAvailable(g)
     );
   }, [catalog]);
 

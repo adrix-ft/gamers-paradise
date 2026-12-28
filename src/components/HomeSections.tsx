@@ -10,7 +10,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { useStore, matchesPlatform } from '../context/StoreContext';
+import { useStore, matchesPlatform, isGameAvailable } from '../context/StoreContext';
 import { useReviewsAndProofs } from '../utils/reviews';
 import {
   getFirstLetterBucket,
@@ -32,10 +32,11 @@ export default function HomeSections() {
     setShopOffersOnly,
   } = useStore();
 
-  // Strictly use our database (catalog) PlayStation games
+  // Strictly use our available database (catalog) PlayStation games
   const dbGames = useMemo(() => {
     return catalog.filter(
       (g) =>
+        isGameAvailable(g) &&
         !g.categories?.some((c) => c.toLowerCase() === 'bundles') &&
         matchesPlatform(g.categories, 'PS')
     );
