@@ -154,6 +154,7 @@ type StoreContextType = {
   sheetGames: SheetGameAvailability[];
   sheetGamesByKey: Record<string, SheetGameAvailability>;
   psPlusData: PsPlusSheetData;
+  updatePsPlusData: (data: PsPlusSheetData) => Promise<boolean>;
   sheetLoaded: boolean;
   sheetRefreshing: boolean;
   sheetLastUpdated: string | null;
@@ -698,7 +699,55 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
   // ==================== SHOP & PS PLUS STATE (DATABASE-BACKED) ====================
   const [sheetGames] = useState<SheetGameAvailability[]>([]);
   const [sheetGamesByKey] = useState<Record<string, SheetGameAvailability>>({});
-  const [psPlusData] = useState<PsPlusSheetData>(DEFAULT_PS_PLUS_DATA);
+  const [psPlusData, setPsPlusData] = useState<PsPlusSheetData>(() => {
+    try {
+      const saved = localStorage.getItem('amin_ps_plus_pricing');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.extra && parsed?.deluxe) return parsed;
+      }
+    } catch {}
+    return DEFAULT_PS_PLUS_DATA;
+  });
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/settings/ps-plus`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.extra && data?.deluxe) {
+          setPsPlusData(data);
+          safeSetLocalStorage('amin_ps_plus_pricing', JSON.stringify(data));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const updatePsPlusData = async (next: PsPlusSheetData): Promise<boolean> => {
+    setPsPlusData(next);
+    safeSetLocalStorage('amin_ps_plus_pricing', JSON.stringify(next));
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/settings/ps-plus`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        showToast(body.error || `Failed to save PS Plus pricing (${res.status})`, 'error');
+        return false;
+      }
+      const result = await res.json().catch(() => ({}));
+      if (result?.data?.extra && result?.data?.deluxe) {
+        setPsPlusData(result.data);
+        safeSetLocalStorage('amin_ps_plus_pricing', JSON.stringify(result.data));
+      }
+      showToast('PS Plus Extra & Deluxe prices saved!', 'success');
+      return true;
+    } catch {
+      showToast('Network error saving PS Plus pricing', 'error');
+      return false;
+    }
+  };
   const [sheetLoaded] = useState(true);
   const [sheetRefreshing] = useState(false);
   const [sheetLastUpdated] = useState<string | null>(null);
@@ -729,7 +778,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       catalog, heroOrder, setHeroOrder, updateGame, addGame, removeGame, reorderCatalog, resetCatalog,
       toasts, showToast, removeToast, confirmReq, setConfirmReq,
       globalTagColors, updateGlobalTagColors,
-      sheetGames, sheetGamesByKey, psPlusData, sheetLoaded, sheetRefreshing, sheetLastUpdated, refreshSheetAvailability,
+      sheetGames, sheetGamesByKey, psPlusData, updatePsPlusData, sheetLoaded, sheetRefreshing, sheetLastUpdated, refreshSheetAvailability,
       mergedShopGames, shopOffersOnly, setShopOffersOnly
     }
   }, children);

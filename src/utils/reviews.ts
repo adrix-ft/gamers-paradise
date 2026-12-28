@@ -4,6 +4,67 @@ import type { Game } from '../context/StoreContext';
 
 export const LOCAL_REVIEWS_KEY = 'trust_vault_customer_reviews';
 
+export interface CompressedImageResult {
+  dataUrl: string;
+  originalKB: number;
+  compressedKB: number;
+}
+
+/**
+ * Compresses an image File in the browser (resize + adaptive JPEG quality)
+ * before uploading to Supabase Storage.
+ */
+export function compressImageForUpload(
+  file: File,
+  options: { maxDim?: number; maxKB?: number; initialQuality?: number } = {}
+): Promise<CompressedImageResult> {
+  const maxDim = options.maxDim ?? 1080;
+  const maxKB = options.maxKB ?? 250;
+  const initialQuality = options.initialQuality ?? 0.8;
+  const originalKB = Math.max(1, Math.round(file.size / 1024));
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrlRaw = String(reader.result);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          const fallbackKB = Math.max(1, Math.round((dataUrlRaw.length * 0.75) / 1024));
+          resolve({ dataUrl: dataUrlRaw, originalKB, compressedKB: fallbackKB });
+          return;
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let quality = initialQuality;
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+        let compressedKB = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+
+        while (compressedKB > maxKB && quality > 0.35) {
+          quality = Math.max(0.35, Number((quality - 0.1).toFixed(2)));
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+          compressedKB = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+        }
+
+        resolve({ dataUrl, originalKB, compressedKB });
+      };
+      img.onerror = () => reject(new Error('Could not decode image file'));
+      img.src = dataUrlRaw;
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export interface CustomerReview {
   id: string;
   name: string;
@@ -134,7 +195,9 @@ export function useReviewsAndProofs(catalog: Game[]) {
           const data = await response.json();
           if (Array.isArray(data)) {
             setReviews(data);
-            localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(data));
+            try {
+              localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(data));
+            } catch {}
           }
         }
       } catch (err) {

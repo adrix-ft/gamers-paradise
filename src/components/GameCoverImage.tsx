@@ -65,6 +65,7 @@ interface GameCoverImageProps {
   alt?: string;
   className?: string;
   preferHorizontal?: boolean;
+  priority?: boolean;
 }
 
 export default function GameCoverImage({
@@ -73,6 +74,7 @@ export default function GameCoverImage({
   alt,
   className = 'w-full h-full object-cover',
   preferHorizontal = false,
+  priority = false,
 }: GameCoverImageProps) {
   const cacheKey = title.toLowerCase().trim();
   const initialSrc = customCoverUrl || coverCache[cacheKey] || getGameCoverUrl(title);
@@ -111,7 +113,9 @@ export default function GameCoverImage({
     <img
       src={src}
       alt={alt || title}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={priority ? 'high' : 'auto'}
       onError={handleError}
       className={className}
     />

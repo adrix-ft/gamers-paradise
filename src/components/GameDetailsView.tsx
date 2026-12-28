@@ -14,11 +14,48 @@ import {
   MessageCircle,
   Play,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../utils/api';
 import GameCoverImage from './GameCoverImage';
 import PlatformTags from './PlatformTags';
+
+const STEAM_DETAILS_CACHE_KEY = 'gp_steam_details_cache_v1';
+interface CachedSteamDetails {
+  screenshots: Array<{ thumb: string; full: string }>;
+  summary: string;
+  storePrice: string;
+  headerImage: string;
+  cachedAt: number;
+}
+const STEAM_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+
+function readSteamDetailsCache(): Record<string, CachedSteamDetails> {
+  try {
+    const raw = localStorage.getItem(STEAM_DETAILS_CACHE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSteamDetailsCache(key: string, value: CachedSteamDetails) {
+  try {
+    const cache = readSteamDetailsCache();
+    cache[key] = value;
+    // Keep cache bounded to 60 most recent games so localStorage stays small
+    const entries = Object.entries(cache);
+    if (entries.length > 60) {
+      entries.sort((a, b) => (b[1].cachedAt || 0) - (a[1].cachedAt || 0));
+      const trimmed = Object.fromEntries(entries.slice(0, 60));
+      localStorage.setItem(STEAM_DETAILS_CACHE_KEY, JSON.stringify(trimmed));
+    } else {
+      localStorage.setItem(STEAM_DETAILS_CACHE_KEY, JSON.stringify(cache));
+    }
+  } catch {}
+}
 
 interface GameDetailsViewProps {
   gameTitle: string;
@@ -95,10 +132,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   const [isAboutExpanded, setIsAboutExpanded] = useState(false);
   const [mobileSectionTab, setMobileSectionTab] = useState<'about' | 'gallery' | 'similar'>('about');
 
-  const [steamScreenshots, setSteamScreenshots] = useState<string[]>([]);
+  const [steamScreenshots, setSteamScreenshots] = useState<Array<{ thumb: string; full: string }>>([]);
   const [steamSummary, setSteamSummary] = useState<string>('');
   const [steamStorePrice, setSteamStorePrice] = useState<string>('');
   const [steamHeaderImage, setSteamHeaderImage] = useState<string>('');
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const [galleryProgress, setGalleryProgress] = useState<number>(0);
+  const [galleryCanScroll, setGalleryCanScroll] = useState<boolean>(false);
 
   // Keep selected console & access valid whenever the game or console changes
   useEffect(() => {
@@ -131,9 +171,28 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     setSteamSummary('');
     setSteamStorePrice('');
     setSteamHeaderImage('');
+    setGalleryProgress(0);
 
     if (gameTitle) {
       const lookupName = stripPlatformSuffix(gameTitle) || gameTitle;
+      const cacheKey = lookupName.toLowerCase().trim();
+      const cached = readSteamDetailsCache()[cacheKey];
+      const dbHasScreenshots = Boolean(game?.screenshots && game.screenshots.length > 0);
+      const dbHasDescription = Boolean(game?.description && game.description.trim().length > 20);
+
+      if (cached && Date.now() - (cached.cachedAt || 0) < STEAM_CACHE_TTL_MS) {
+        if (!dbHasScreenshots) setSteamScreenshots(cached.screenshots || []);
+        if (!dbHasDescription) setSteamSummary(cached.summary || '');
+        setSteamStorePrice(cached.storePrice || '');
+        setSteamHeaderImage(cached.headerImage || '');
+        return;
+      }
+
+      // Skip extra network lookup if DB already has both screenshots & description
+      if (dbHasScreenshots && dbHasDescription) {
+        return;
+      }
+
       const fetchSteamDetails = async () => {
         try {
           const searchRes = await apiFetch(
@@ -145,18 +204,28 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             const detailsRes = await apiFetch(`/api/games/details/${appId}`);
             const details = await detailsRes.json();
             if (details) {
-              if (Array.isArray(details.screenshots)) {
-                setSteamScreenshots(details.screenshots.map((s: any) => s.path_full));
-              }
-              if (details.short_description) {
-                setSteamSummary(details.short_description);
-              }
-              if (details.header_image) {
-                setSteamHeaderImage(details.header_image);
-              }
-              if (details.price_overview?.final_formatted) {
-                setSteamStorePrice(details.price_overview.final_formatted);
-              }
+              const mappedShots: Array<{ thumb: string; full: string }> = Array.isArray(details.screenshots)
+                ? details.screenshots.map((s: any) => ({
+                    thumb: s.path_thumbnail || s.path_full,
+                    full: s.path_full || s.path_thumbnail,
+                  }))
+                : [];
+              const summary = details.short_description || '';
+              const header = details.header_image || '';
+              const storePrice = details.price_overview?.final_formatted || '';
+
+              if (!dbHasScreenshots) setSteamScreenshots(mappedShots);
+              if (!dbHasDescription) setSteamSummary(summary);
+              if (header) setSteamHeaderImage(header);
+              if (storePrice) setSteamStorePrice(storePrice);
+
+              writeSteamDetailsCache(cacheKey, {
+                screenshots: mappedShots,
+                summary,
+                storePrice,
+                headerImage: header,
+                cachedAt: Date.now(),
+              });
             }
           }
         } catch {
@@ -216,13 +285,53 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     );
   }
 
-  const displayScreenshots =
-    game.screenshots && game.screenshots.length > 0 ? game.screenshots : steamScreenshots;
+  const displayScreenshots: Array<{ thumb: string; full: string }> =
+    game.screenshots && game.screenshots.length > 0
+      ? game.screenshots.map((url) => ({
+          thumb: url.includes('steamstatic.com') && url.includes('.1920x1080.')
+            ? url.replace('.1920x1080.', '.600x338.')
+            : url,
+          full: url,
+        }))
+      : steamScreenshots;
+
+  const updateGalleryScrollMetrics = () => {
+    const el = galleryRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setGalleryCanScroll(maxScroll > 6);
+    setGalleryProgress(maxScroll > 0 ? Math.min(100, Math.max(0, (el.scrollLeft / maxScroll) * 100)) : 0);
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(updateGalleryScrollMetrics, 120);
+    window.addEventListener('resize', updateGalleryScrollMetrics);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateGalleryScrollMetrics);
+    };
+  }, [displayScreenshots.length, mobileSectionTab]);
+
+  const scrollGallery = (direction: 'left' | 'right') => {
+    const el = galleryRef.current;
+    if (!el) return;
+    const delta = Math.max(240, el.clientWidth * 0.72);
+    el.scrollBy({ left: direction === 'left' ? -delta : delta, behavior: 'smooth' });
+  };
+
+  const handleGallerySliderChange = (pct: number) => {
+    const el = galleryRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    el.scrollLeft = (pct / 100) * maxScroll;
+    setGalleryProgress(pct);
+  };
+
   const coverUrl =
     selectedImage ||
     game.horizontalCoverUrl ||
     (displayScreenshots.length > 0
-      ? displayScreenshots[0]
+      ? displayScreenshots[0].full
       : game.customCoverUrl || steamHeaderImage || getGameCoverUrl(game.title));
 
   // Exact per-console + per-access monthly prices from database variants
@@ -282,10 +391,19 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
       </div>
 
       {/* Hero Banner */}
-      <div className="relative w-full h-[210px] sm:h-[380px] md:h-[55vh] rounded-b-2xl sm:rounded-b-[3rem] overflow-hidden shadow-lg sm:shadow-2xl">
-        <div
-          className="absolute inset-0 bg-cover bg-center saturate-[1.2] transform hover:scale-105 transition-transform duration-1000 ease-out"
-          style={{ backgroundImage: `url('${coverUrl}'), url('${FALLBACK_COVER_SVG}')` }}
+      <div className="relative w-full h-[210px] sm:h-[380px] md:h-[55vh] rounded-b-2xl sm:rounded-b-[3rem] overflow-hidden shadow-lg sm:shadow-2xl bg-[#111827]">
+        <img
+          src={coverUrl}
+          alt={game.title}
+          fetchPriority="high"
+          decoding="async"
+          onError={(e) => {
+            const img = e.currentTarget;
+            if (!img.src.endsWith(FALLBACK_COVER_SVG)) {
+              img.src = FALLBACK_COVER_SVG;
+            }
+          }}
+          className="absolute inset-0 w-full h-full object-cover saturate-[1.2] transform hover:scale-105 transition-transform duration-1000 ease-out"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-transparent to-transparent" />
@@ -346,13 +464,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
 
       {/* Main Content: Purchasing Panel First on Mobile */}
       <div className="px-3 sm:px-6 lg:px-12 xl:px-16 mt-4 sm:mt-8 md:mt-12 grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-8 md:gap-12 relative z-20">
-        {/* Purchasing Column (First on Mobile, Right on Desktop) */}
-        <div className="order-1 lg:order-2 space-y-3 sm:space-y-6">
+        {/* Purchasing Column (First on Mobile, Right Sticky on Desktop — keeps pricing card + trust badges stacked cleanly with zero overlap) */}
+        <div className="order-1 lg:order-2 space-y-3 sm:space-y-5 lg:sticky lg:top-[92px] lg:self-start">
           <motion.div
             initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.15 }}
-            className="bg-gradient-to-b from-[#FCFBF6] to-[#F5F4EE] border border-[#E5E7EB] p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg lg:sticky lg:top-[100px] space-y-3.5 sm:space-y-6"
+            className="bg-gradient-to-b from-[#FCFBF6] to-[#F5F4EE] border border-[#E5E7EB] p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg space-y-3.5 sm:space-y-6"
           >
             {/* Unavailable notice if opened directly */}
             {!gameIsAvailable && (
@@ -644,23 +762,75 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             </button>
           </div>
 
-          {/* Gallery */}
+          {/* Gallery with Slide Arrows & Draggable Slidebar */}
           {displayScreenshots && displayScreenshots.length > 0 && (
-            <div className={`${mobileSectionTab === 'gallery' ? 'block' : 'hidden lg:block'}`}>
-              <h2 className="hidden lg:block text-xl font-black text-gray-900 uppercase tracking-wider mb-4 px-2">
-                Gallery
-              </h2>
-              <div className="flex overflow-x-auto gap-3 sm:gap-4 pb-2 sm:pb-4 snap-x snap-mandatory hide-scrollbar sm:custom-scrollbar">
-                {displayScreenshots.map((src, idx) => (
+            <div className={`${mobileSectionTab === 'gallery' ? 'block' : 'hidden lg:block'} space-y-3`}>
+              <div className="flex items-center justify-between px-1">
+                <h2 className="hidden lg:block text-xl font-black text-gray-900 uppercase tracking-wider">
+                  Gallery
+                </h2>
+                {galleryCanScroll && (
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => scrollGallery('left')}
+                      aria-label="Scroll gallery left"
+                      className="w-8 h-8 rounded-full bg-[#FCFBF6] hover:bg-gray-900 hover:text-white border border-[#E5E7EB] flex items-center justify-center text-[#1F2937] shadow-xs transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollGallery('right')}
+                      aria-label="Scroll gallery right"
+                      className="w-8 h-8 rounded-full bg-[#FCFBF6] hover:bg-gray-900 hover:text-white border border-[#E5E7EB] flex items-center justify-center text-[#1F2937] shadow-xs transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div
+                ref={galleryRef}
+                onScroll={updateGalleryScrollMetrics}
+                className="flex overflow-x-auto gap-3 sm:gap-4 pb-2 snap-x snap-mandatory gallery-scrollbar"
+              >
+                {displayScreenshots.map((shot, idx) => (
                   <img
-                    key={idx}
-                    src={src}
+                    key={shot.full + idx}
+                    src={shot.thumb}
                     alt={`Screenshot ${idx + 1}`}
-                    onClick={() => setSelectedImage(src)}
-                    className="h-32 sm:h-40 md:h-56 w-auto rounded-xl snap-center border border-[#E5E7EB] shadow-md object-cover cursor-pointer hover:opacity-80 transition-opacity shrink-0"
+                    loading={idx < 3 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    fetchPriority={idx === 0 ? 'high' : 'auto'}
+                    onClick={() => setSelectedImage(shot.full)}
+                    className={`h-32 sm:h-40 md:h-52 w-auto rounded-xl snap-start border shadow-md object-cover cursor-pointer transition-all shrink-0 ${
+                      selectedImage === shot.full
+                        ? 'border-[#0B2D5B] ring-2 ring-[#0B2D5B]/30'
+                        : 'border-[#E5E7EB] hover:opacity-85'
+                    }`}
                   />
                 ))}
               </div>
+
+              {galleryCanScroll && (
+                <div className="px-1 pt-0.5 flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={galleryProgress}
+                    onChange={(e) => handleGallerySliderChange(parseFloat(e.target.value))}
+                    aria-label="Slide through gallery screenshots"
+                    className="w-full h-1.5 rounded-full appearance-none bg-[#E5E7EB] accent-[#0B2D5B] cursor-pointer"
+                  />
+                  <span className="text-[10px] font-bold text-[#6B7280] whitespace-nowrap">
+                    {displayScreenshots.length} photos
+                  </span>
+                </div>
+              )}
             </div>
           )}
 

@@ -931,6 +931,75 @@ app.put('/api/settings/global-tag-colors', async (req, res) => {
   }
 });
 
+// ==================== PS PLUS PRICING ENDPOINTS ====================
+const psPlusPricingPath = path.join(process.cwd(), 'psPlusPricing.json');
+const DEFAULT_PS_PLUS_PRICING = {
+  extra: {
+    storePrice3m: 2599,
+    storePrice12m: 8709,
+    ps5Primary3m: 1800,
+    ps5Primary12m: 5499,
+    ps5Secondary3m: 1500,
+    ps5Secondary12m: 4499,
+    ps4Primary3m: 1100,
+    ps4Primary12m: 2499,
+  },
+  deluxe: {
+    storePrice3m: 2989,
+    storePrice12m: 9879,
+    ps5Primary3m: 1999,
+    ps5Primary12m: 5999,
+    ps5Secondary3m: 1700,
+    ps5Secondary12m: 4999,
+    ps4Primary3m: 1200,
+    ps4Primary12m: 2999,
+  },
+};
+
+function sanitizePsPlusTier(raw, fallback) {
+  const keys = [
+    'storePrice3m',
+    'storePrice12m',
+    'ps5Primary3m',
+    'ps5Primary12m',
+    'ps5Secondary3m',
+    'ps5Secondary12m',
+    'ps4Primary3m',
+    'ps4Primary12m',
+  ];
+  const out = {};
+  for (const k of keys) {
+    const n = Number(raw?.[k]);
+    out[k] = Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback[k];
+  }
+  return out;
+}
+
+app.get('/api/settings/ps-plus', async (req, res) => {
+  try {
+    const stored = await getSetting('psPlusPricing', DEFAULT_PS_PLUS_PRICING, psPlusPricingPath);
+    res.json({
+      extra: sanitizePsPlusTier(stored?.extra, DEFAULT_PS_PLUS_PRICING.extra),
+      deluxe: sanitizePsPlusTier(stored?.deluxe, DEFAULT_PS_PLUS_PRICING.deluxe),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/settings/ps-plus', async (req, res) => {
+  try {
+    const next = {
+      extra: sanitizePsPlusTier(req.body?.extra, DEFAULT_PS_PLUS_PRICING.extra),
+      deluxe: sanitizePsPlusTier(req.body?.deluxe, DEFAULT_PS_PLUS_PRICING.deluxe),
+    };
+    await setSetting('psPlusPricing', next, psPlusPricingPath);
+    res.json({ success: true, data: next });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ==================== REAL-TIME GOOGLE SHEET AVAILABILITY PROXY ====================
 const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1sV6pvKggzLc5IZWYsIvSv8N40DWWdhKj-PiPlgMDx40/export?format=csv&gid=0';
 let cachedSheetCsv = null;
@@ -963,6 +1032,15 @@ app.get('/api/sheet-availability', async (req, res) => {
 // ==================== CUSTOMER REVIEWS ENDPOINTS ====================
 const reviewsPath = path.join(process.cwd(), 'reviews.json');
 
+// RATE LIMITER: Protect reviews endpoint from spam
+const reviewLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minute window
+  max: 10,
+  message: { error: 'Too many reviews submitted. Please try again in a few minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 app.get('/api/reviews', async (req, res) => {
   try {
     const reviews = await getSetting('customerReviews', [], reviewsPath);
@@ -972,7 +1050,7 @@ app.get('/api/reviews', async (req, res) => {
   }
 });
 
-app.post('/api/reviews', async (req, res) => {
+app.post('/api/reviews', reviewLimiter, async (req, res) => {
   try {
     const { name, rating, comment, photoBase64 } = req.body;
     const trimmedName = String(name || '').trim();
@@ -985,20 +1063,25 @@ app.post('/api/reviews', async (req, res) => {
 
     let photoUrl = '';
     if (photoBase64 && typeof photoBase64 === 'string' && photoBase64.startsWith('data:image/')) {
-      photoUrl = photoBase64;
-      try {
-        const base64Data = Buffer.from(photoBase64.replace(/^data:image\/\w+;base64,/, ''), 'base64');
-        const fileExtension = photoBase64.substring(photoBase64.indexOf('/') + 1, photoBase64.indexOf(';')) || 'png';
-        const fileName = `review-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${fileExtension}`;
-        const { error: uploadErr } = await supabase.storage
-          .from('covers')
-          .upload(fileName, base64Data, { contentType: `image/${fileExtension}`, upsert: true });
-        if (!uploadErr) {
-          const { data: publicURLData } = supabase.storage.from('covers').getPublicUrl(fileName);
-          if (publicURLData?.publicUrl) photoUrl = publicURLData.publicUrl;
-        }
-      } catch (e) {
-        // Keep base64 fallback if storage bucket isn't reachable
+      const mimeMatch = photoBase64.match(/^data:image\/(jpeg|jpg|png|webp);base64,/i);
+      if (!mimeMatch) {
+        return res.status(400).json({ error: 'Unsupported photo format. Use JPG, PNG, or WEBP.' });
+      }
+      const ext = mimeMatch[1].toLowerCase() === 'jpg' ? 'jpeg' : mimeMatch[1].toLowerCase();
+      const base64Data = Buffer.from(photoBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, ''), 'base64');
+      if (base64Data.length > 3 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Photo is too large after compression (max 3 MB).' });
+      }
+      const fileName = `review-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const { error: uploadErr } = await supabase.storage
+        .from('covers')
+        .upload(fileName, base64Data, { contentType: `image/${ext}`, upsert: true });
+      if (uploadErr) {
+        return res.status(500).json({ error: `Failed to upload review photo: ${uploadErr.message}` });
+      }
+      const { data: publicURLData } = supabase.storage.from('covers').getPublicUrl(fileName);
+      if (publicURLData?.publicUrl) {
+        photoUrl = publicURLData.publicUrl;
       }
     }
 
@@ -1015,6 +1098,32 @@ app.post('/api/reviews', async (req, res) => {
     const updated = [newReview, ...list];
     await setSetting('customerReviews', updated, reviewsPath);
     res.json({ success: true, review: newReview, reviews: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/reviews/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = await getSetting('customerReviews', [], reviewsPath);
+    const list = Array.isArray(existing) ? existing : [];
+    const target = list.find((r) => r.id === id);
+    if (!target) {
+      return res.status(404).json({ error: 'Review not found.' });
+    }
+
+    // Best-effort cleanup of uploaded review image from Supabase Storage
+    if (target.photoUrl && typeof target.photoUrl === 'string' && target.photoUrl.includes('/covers/review-')) {
+      const fileName = target.photoUrl.split('/covers/')[1]?.split('?')[0];
+      if (fileName) {
+        await supabase.storage.from('covers').remove([fileName]).catch(() => {});
+      }
+    }
+
+    const updated = list.filter((r) => r.id !== id);
+    await setSetting('customerReviews', updated, reviewsPath);
+    res.json({ success: true, reviews: updated });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

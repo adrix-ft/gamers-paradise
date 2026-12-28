@@ -32,6 +32,8 @@ import {
 import { useStore, Game, isGameAvailable } from '../context/StoreContext';
 import { BrandMark } from './BrandLogo';
 import { getGameCoverUrl } from '../utils/image';
+import { CustomerReview, LOCAL_REVIEWS_KEY, compressImageForUpload } from '../utils/reviews';
+import { DEFAULT_PS_PLUS_DATA, PsPlusSheetData, PsPlusTierPricing } from '../utils/sheetAvailability';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://gamers-paradise-umzl.onrender.com';
 
@@ -185,6 +187,7 @@ export default function AdminDashboard() {
     removeGame,
     setIsAdmin,
     psPlusData,
+    updatePsPlusData,
     subscriptions,
     addSubscription,
     updateSubscription,
@@ -217,9 +220,11 @@ export default function AdminDashboard() {
   // Hero tab state
   const [heroAddSearch, setHeroAddSearch] = useState('');
 
-  // Proofs tab state
+  // Reviews & Proofs tab state
   const [proofs, setProofs] = useState<string[]>([]);
+  const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [isUploadingProof, setIsUploadingProof] = useState(false);
+  const [proofSubTab, setProofSubTab] = useState<'reviews' | 'proofs'>('reviews');
 
   // Rents tab state
   const [rents, setRents] = useState<any[]>([]);
@@ -248,10 +253,70 @@ export default function AdminDashboard() {
   const [subFormData, setSubFormData] = useState(defaultSub);
   const [editingSubId, setEditingSubId] = useState<string | null>(null);
 
+  // Editable PS Plus Extra & Deluxe pricing state
+  const [psPlusDraft, setPsPlusDraft] = useState<PsPlusSheetData>(psPlusData);
+  const [savingPsPlus, setSavingPsPlus] = useState(false);
+
+  useEffect(() => {
+    setPsPlusDraft(psPlusData);
+  }, [psPlusData]);
+
+  const handlePsPlusFieldChange = (
+    tier: 'extra' | 'deluxe',
+    field: keyof PsPlusTierPricing,
+    value: string
+  ) => {
+    const num = Math.max(0, parseInt(value.replace(/[^0-9]/g, ''), 10) || 0);
+    setPsPlusDraft((prev) => ({
+      ...prev,
+      [tier]: {
+        ...prev[tier],
+        [field]: num,
+      },
+    }));
+  };
+
+  const handleSavePsPlus = async () => {
+    setSavingPsPlus(true);
+    try {
+      await updatePsPlusData(psPlusDraft);
+    } finally {
+      setSavingPsPlus(false);
+    }
+  };
+
+  const handleResetPsPlus = () => {
+    setConfirmReq({
+      message: 'Reset PS Plus Extra & Deluxe prices back to the original Excel values?',
+      onConfirm: () => {
+        setPsPlusDraft(DEFAULT_PS_PLUS_DATA);
+        updatePsPlusData(DEFAULT_PS_PLUS_DATA);
+      },
+    });
+  };
+
   useEffect(() => {
     fetchRents();
     fetchProofs();
+    fetchReviews();
   }, []);
+
+  const fetchReviews = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/reviews`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setReviews(data);
+          try {
+            localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(data));
+          } catch {}
+        }
+      }
+    } catch {
+      // ignore initial error
+    }
+  };
 
   const fetchProofs = async () => {
     try {
@@ -525,31 +590,59 @@ export default function AdminDashboard() {
     reader.readAsDataURL(file);
   };
 
-  const handleProofUpload = (file: File) => {
+  const handleProofUpload = async (file: File) => {
     setIsUploadingProof(true);
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      try {
-        const base64Image = reader.result as string;
-        const res = await fetch(`${API_BASE_URL}/api/upload-proof`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ base64Image }),
-        });
-        const data = await res.json();
-        if (data.success) {
-          showToast('Proof screenshot uploaded', 'success');
-          fetchProofs();
-        } else {
-          showToast(data.error || 'Proof upload failed', 'error');
-        }
-      } catch {
-        showToast('Network error uploading proof', 'error');
-      } finally {
-        setIsUploadingProof(false);
+    try {
+      const { dataUrl, originalKB, compressedKB } = await compressImageForUpload(file, {
+        maxDim: 1200,
+        maxKB: 350,
+        initialQuality: 0.85,
+      });
+      const res = await fetch(`${API_BASE_URL}/api/upload-proof`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base64Image: dataUrl }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(`Proof uploaded (${originalKB} KB → ${compressedKB} KB)`, 'success');
+        fetchProofs();
+      } else {
+        showToast(data.error || 'Proof upload failed', 'error');
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      showToast('Failed to compress or upload proof screenshot', 'error');
+    } finally {
+      setIsUploadingProof(false);
+    }
+  };
+
+  const handleDeleteReview = (rev: CustomerReview) => {
+    setConfirmReq({
+      message: `Delete review by "${rev.name}"?`,
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/reviews/${encodeURIComponent(rev.id)}`, {
+            method: 'DELETE',
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            const next = Array.isArray(data.reviews)
+              ? data.reviews
+              : reviews.filter((r) => r.id !== rev.id);
+            setReviews(next);
+            try {
+              localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(next));
+            } catch {}
+            showToast('Review deleted', 'success');
+          } else {
+            showToast(data.error || 'Failed to delete review', 'error');
+          }
+        } catch {
+          showToast('Network error deleting review', 'error');
+        }
+      },
+    });
   };
 
   const handleDeleteProof = (url: string) => {
@@ -714,7 +807,7 @@ export default function AdminDashboard() {
     { id: 'games', label: 'Games', icon: Gamepad2, badge: stats.live },
     { id: 'hero', label: 'Hero Banner', icon: Star, badge: stats.heroCount },
     { id: 'subscriptions', label: 'PS Plus & Subs', icon: Crown },
-    { id: 'proofs', label: 'Proofs', icon: ShieldCheck, badge: proofs.length },
+    { id: 'proofs', label: 'Reviews & Proofs', icon: ShieldCheck, badge: reviews.length + proofs.length },
     { id: 'rents', label: 'Rent Tracker', icon: Clock, badge: stats.activeRents },
   ];
 
@@ -1287,65 +1380,106 @@ export default function AdminDashboard() {
         {/* ================= PS PLUS & SUBSCRIPTIONS TAB ================= */}
         {activeTab === 'subscriptions' && (
           <div className="space-y-5">
-            {/* Live PS Plus Rate Card (Matches Excel) */}
+            {/* Editable PS Plus Extra & Deluxe Rate Card */}
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-black uppercase tracking-wider text-gray-900 flex items-center gap-2">
                     <Crown className="w-4 h-4 text-amber-500" />
-                    PS Plus Extra &amp; Deluxe (Synced with Excel)
+                    PS Plus Extra &amp; Deluxe Pricing
                   </h2>
                   <p className="text-xs text-[#6B7280] mt-0.5">
-                    Current live rates shown on your PS Plus page.
+                    Edit any price below and click <strong>Save Prices</strong> to update the live PS Plus page immediately.
                   </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleResetPsPlus}
+                    disabled={savingPsPlus}
+                    className="px-3.5 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#4B5563] text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    Reset Default
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSavePsPlus}
+                    disabled={savingPsPlus}
+                    className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50 shadow-sm"
+                  >
+                    {savingPsPlus ? 'Saving...' : 'Save Prices'}
+                  </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  { name: 'PS Plus Extra', data: psPlusData.extra },
-                  { name: 'PS Plus Deluxe', data: psPlusData.deluxe },
-                ].map((tier) => (
-                  <div
-                    key={tier.name}
-                    className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-4"
-                  >
-                    <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2D5B] mb-3">
-                      {tier.name}
-                    </h3>
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="text-[#6B7280] text-[10px] uppercase border-b border-[#E5E7EB]">
-                          <th className="pb-1.5 text-left">Plan</th>
-                          <th className="pb-1.5 text-right">3 Months</th>
-                          <th className="pb-1.5 text-right">12 Months</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E7EB]/60 font-semibold text-gray-900">
-                        <tr>
-                          <td className="py-1.5">PS5 Primary</td>
-                          <td className="py-1.5 text-right">₹{tier.data.ps5Primary3m}</td>
-                          <td className="py-1.5 text-right">₹{tier.data.ps5Primary12m}</td>
-                        </tr>
-                        <tr>
-                          <td className="py-1.5">PS5 Secondary</td>
-                          <td className="py-1.5 text-right">₹{tier.data.ps5Secondary3m}</td>
-                          <td className="py-1.5 text-right">₹{tier.data.ps5Secondary12m}</td>
-                        </tr>
-                        <tr>
-                          <td className="py-1.5">PS4 Primary</td>
-                          <td className="py-1.5 text-right">₹{tier.data.ps4Primary3m}</td>
-                          <td className="py-1.5 text-right">₹{tier.data.ps4Primary12m}</td>
-                        </tr>
-                        <tr className="text-[#6B7280]">
-                          <td className="py-1.5">Official Store</td>
-                          <td className="py-1.5 text-right line-through">₹{tier.data.storePrice3m}</td>
-                          <td className="py-1.5 text-right line-through">₹{tier.data.storePrice12m}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                ))}
+                {(
+                  [
+                    { key: 'extra', name: 'PS Plus Extra' },
+                    { key: 'deluxe', name: 'PS Plus Deluxe' },
+                  ] as const
+                ).map((tier) => {
+                  const rows: Array<{
+                    label: string;
+                    f3: keyof PsPlusTierPricing;
+                    f12: keyof PsPlusTierPricing;
+                    muted?: boolean;
+                  }> = [
+                    { label: 'PS5 Primary', f3: 'ps5Primary3m', f12: 'ps5Primary12m' },
+                    { label: 'PS5 Secondary', f3: 'ps5Secondary3m', f12: 'ps5Secondary12m' },
+                    { label: 'PS4 Primary', f3: 'ps4Primary3m', f12: 'ps4Primary12m' },
+                    { label: 'Official Store', f3: 'storePrice3m', f12: 'storePrice12m', muted: true },
+                  ];
+
+                  return (
+                    <div
+                      key={tier.key}
+                      className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-4"
+                    >
+                      <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2D5B] mb-3">
+                        {tier.name}
+                      </h3>
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="text-[#6B7280] text-[10px] uppercase border-b border-[#E5E7EB]">
+                            <th className="pb-2 text-left">Plan</th>
+                            <th className="pb-2 text-right">3 Months (₹)</th>
+                            <th className="pb-2 text-right">12 Months (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E5E7EB]/60 font-semibold text-gray-900">
+                          {rows.map((row) => (
+                            <tr key={row.label} className={row.muted ? 'text-[#6B7280]' : ''}>
+                              <td className="py-2 pr-2">{row.label}</td>
+                              <td className="py-2 pl-2 text-right">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={psPlusDraft[tier.key][row.f3]}
+                                  onChange={(e) =>
+                                    handlePsPlusFieldChange(tier.key, row.f3, e.target.value)
+                                  }
+                                  className="w-24 text-right bg-[#FCFBF6] border border-[#E5E7EB] focus:border-[#0B2D5B] rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
+                                />
+                              </td>
+                              <td className="py-2 pl-2 text-right">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={psPlusDraft[tier.key][row.f12]}
+                                  onChange={(e) =>
+                                    handlePsPlusFieldChange(tier.key, row.f12, e.target.value)
+                                  }
+                                  className="w-24 text-right bg-[#FCFBF6] border border-[#E5E7EB] focus:border-[#0B2D5B] rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-900 focus:outline-none"
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -1544,68 +1678,175 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ================= PROOFS TAB ================= */}
+        {/* ================= REVIEWS & PROOFS TAB ================= */}
         {activeTab === 'proofs' && (
-          <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
-                  Customer Delivery Proofs ({proofs.length})
-                </h2>
-                <p className="text-xs text-[#6B7280] mt-0.5">
-                  Upload WhatsApp delivery screenshots shown on the Reviews &amp; Proofs page.
-                </p>
-              </div>
-              <label className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0">
-                <Upload className="w-4 h-4" />
-                <span>{isUploadingProof ? 'Uploading...' : 'Upload Screenshot'}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={isUploadingProof}
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleProofUpload(file);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
+          <div className="space-y-4">
+            {/* Sub-tab Switcher */}
+            <div className="flex items-center gap-2 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-2 w-fit">
+              <button
+                type="button"
+                onClick={() => setProofSubTab('reviews')}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                  proofSubTab === 'reviews'
+                    ? 'bg-[#0B2D5B] text-white'
+                    : 'text-[#4B5563] hover:bg-[#E5E7EB]/60'
+                }`}
+              >
+                Visitor Reviews ({reviews.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProofSubTab('proofs')}
+                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                  proofSubTab === 'proofs'
+                    ? 'bg-[#0B2D5B] text-white'
+                    : 'text-[#4B5563] hover:bg-[#E5E7EB]/60'
+                }`}
+              >
+                Our Proof Photos ({proofs.length})
+              </button>
             </div>
 
-            {proofs.length === 0 ? (
-              <div className="p-10 text-center text-sm text-[#6B7280] bg-[#F5F4EE] rounded-xl border border-dashed border-[#D1D5DB]">
-                No proofs uploaded yet.
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                {proofs.map((url) => (
-                  <div
-                    key={url}
-                    className="relative group rounded-xl overflow-hidden border border-[#E5E7EB] aspect-[3/4] bg-[#F5F4EE]"
-                  >
-                    <img src={url} alt="Delivery proof" className="w-full h-full object-cover" loading="lazy" />
-                    <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-2 rounded-lg bg-white text-gray-900 hover:bg-gray-100"
-                        title="Open full image"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteProof(url)}
-                        className="p-2 rounded-lg bg-red-600 text-white hover:bg-red-700 cursor-pointer"
-                        title="Delete proof"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+            {proofSubTab === 'reviews' && (
+              <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
+                <div>
+                  <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                    Visitor Reviews ({reviews.length})
+                  </h2>
+                  <p className="text-xs text-[#6B7280] mt-0.5">
+                    Real customer reviews submitted on your Reviews &amp; Proofs page (sample demo reviews are not listed here).
+                  </p>
+                </div>
+
+                {reviews.length === 0 ? (
+                  <div className="p-10 text-center text-sm text-[#6B7280] bg-[#F5F4EE] rounded-xl border border-dashed border-[#D1D5DB]">
+                    No visitor reviews submitted yet.
                   </div>
-                ))}
+                ) : (
+                  <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-xl overflow-hidden">
+                    {reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-[#FCFBF6]"
+                      >
+                        <div className="flex items-start gap-3 flex-1 min-w-0">
+                          {rev.photoUrl && (
+                            <a
+                              href={rev.photoUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="w-16 h-16 rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F5F4EE] shrink-0"
+                              title="Open full photo"
+                            >
+                              <img
+                                src={rev.photoUrl}
+                                alt={`Review by ${rev.name}`}
+                                className="w-full h-full object-cover"
+                              />
+                            </a>
+                          )}
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-sm text-gray-900">{rev.name}</span>
+                              <div className="flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((s) => (
+                                  <Star
+                                    key={s}
+                                    className={`w-3.5 h-3.5 ${
+                                      s <= rev.rating ? 'text-amber-400' : 'text-gray-300'
+                                    }`}
+                                    fill={s <= rev.rating ? 'currentColor' : 'none'}
+                                  />
+                                ))}
+                              </div>
+                              <span className="text-[11px] text-[#6B7280]">
+                                {new Date(rev.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#374151] leading-relaxed whitespace-pre-wrap">
+                              {rev.comment}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReview(rev)}
+                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 cursor-pointer self-end sm:self-start shrink-0"
+                          title="Delete review"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {proofSubTab === 'proofs' && (
+              <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                      Our Delivery Proof Photos ({proofs.length})
+                    </h2>
+                    <p className="text-xs text-[#6B7280] mt-0.5">
+                      Upload WhatsApp delivery screenshots (auto-compressed before saving to Supabase).
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0">
+                    <Upload className="w-4 h-4" />
+                    <span>{isUploadingProof ? 'Compressing & Uploading...' : 'Upload Screenshot'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploadingProof}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleProofUpload(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {proofs.length === 0 ? (
+                  <div className="p-10 text-center text-sm text-[#6B7280] bg-[#F5F4EE] rounded-xl border border-dashed border-[#D1D5DB]">
+                    No proofs uploaded yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                    {proofs.map((url) => (
+                      <div
+                        key={url}
+                        className="relative group rounded-xl overflow-hidden border border-[#E5E7EB] aspect-[3/4] bg-[#F5F4EE]"
+                      >
+                        <img src={url} alt="Delivery proof" className="w-full h-full object-cover" loading="lazy" />
+                        <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-2 rounded-lg bg-white text-gray-900 hover:bg-gray-100"
+                            title="Open full image"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProof(url)}
+                            className="p-2 rounded-lg bg-red-600 text-white hover:bg-red-700 cursor-pointer"
+                            title="Delete proof"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>

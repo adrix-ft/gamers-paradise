@@ -14,6 +14,7 @@ import { apiFetch } from '../utils/api';
 import {
   CustomerReview,
   LOCAL_REVIEWS_KEY,
+  compressImageForUpload,
   useReviewsAndProofs,
 } from '../utils/reviews';
 
@@ -21,34 +22,6 @@ export type { CustomerReview };
 
 interface ProofSectionProps {
   onSelectImage: (url: string) => void;
-}
-
-function compressImageFile(file: File, maxDim = 900): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const width = Math.round(img.width * scale);
-        const height = Math.round(img.height * scale);
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
-      };
-      img.onerror = () => resolve(String(reader.result));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('Failed to read image file'));
-    reader.readAsDataURL(file);
-  });
 }
 
 export default function ProofSection({ onSelectImage }: ProofSectionProps) {
@@ -68,6 +41,8 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
   const [hoverRating, setHoverRating] = useState<number>(0);
   const [reviewText, setReviewText] = useState('');
   const [photoBase64, setPhotoBase64] = useState<string>('');
+  const [photoInfo, setPhotoInfo] = useState<string>('');
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [mobileTab, setMobileTab] = useState<'reviews' | 'proofs' | 'write'>('reviews');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,11 +54,20 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
       showToast('Please select a valid image file', 'error');
       return;
     }
+    setCompressingPhoto(true);
     try {
-      const compressed = await compressImageFile(file);
-      setPhotoBase64(compressed);
+      const { dataUrl, originalKB, compressedKB } = await compressImageForUpload(file, {
+        maxDim: 1080,
+        maxKB: 250,
+        initialQuality: 0.8,
+      });
+      setPhotoBase64(dataUrl);
+      const fmt = (kb: number) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`);
+      setPhotoInfo(`Compressed: ${fmt(originalKB)} → ${fmt(compressedKB)}`);
     } catch {
       showToast('Could not process selected photo', 'error');
+    } finally {
+      setCompressingPhoto(false);
     }
   };
 
@@ -104,15 +88,6 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
     const clampedRating = Math.min(5, Math.max(1, rating));
     setSubmitting(true);
 
-    const fallbackReview: CustomerReview = {
-      id: `rev-${Date.now()}`,
-      name: trimmedName,
-      rating: clampedRating,
-      comment: trimmedComment,
-      photoUrl: photoBase64 || undefined,
-      createdAt: new Date().toISOString(),
-    };
-
     try {
       const res = await apiFetch('/api/reviews', {
         method: 'POST',
@@ -125,37 +100,39 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.reviews)) {
-          setReviews(data.reviews);
-          localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(data.reviews));
-        } else if (data.review) {
-          setReviews((prev) => {
-            const next = [data.review, ...prev];
-            localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(next));
-            return next;
-          });
-        }
-      } else {
-        throw new Error('Backend review save failed');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Failed to save review (${res.status})`);
       }
-    } catch {
-      setReviews((prev) => {
-        const next = [fallbackReview, ...prev];
-        localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(next));
-        return next;
-      });
-    } finally {
+
+      if (Array.isArray(data.reviews)) {
+        setReviews(data.reviews);
+        try {
+          localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(data.reviews));
+        } catch {}
+      } else if (data.review) {
+        setReviews((prev) => {
+          const next = [data.review, ...prev];
+          try {
+            localStorage.setItem(LOCAL_REVIEWS_KEY, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      }
+
       setReviewerName('');
       setRating(5);
       setHoverRating(0);
       setReviewText('');
       setPhotoBase64('');
+      setPhotoInfo('');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      setSubmitting(false);
       setMobileTab('reviews');
-      showToast('Thank you! Your review has been submitted.', 'success');
+      showToast('Thank you! Your review has been published.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not submit review. Please try again.', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -305,31 +282,38 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
               </label>
 
               {photoBase64 ? (
-                <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F5F4EE]">
-                  <img
-                    src={photoBase64}
-                    alt="Uploaded review preview"
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhotoBase64('');
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
-                    className="absolute top-1.5 right-1.5 bg-gray-900/80 text-white p-1 rounded-full hover:bg-red-600 transition-colors cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                <div className="space-y-1.5">
+                  <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F5F4EE]">
+                    <img
+                      src={photoBase64}
+                      alt="Uploaded review preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoBase64('');
+                        setPhotoInfo('');
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                      }}
+                      className="absolute top-1.5 right-1.5 bg-gray-900/80 text-white p-1 rounded-full hover:bg-red-600 transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {photoInfo && (
+                    <p className="text-[10px] font-semibold text-emerald-700">{photoInfo}</p>
+                  )}
                 </div>
               ) : (
                 <label className="flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB]/60 border border-dashed border-[#D1D5DB] text-[11px] sm:text-xs font-bold text-[#4B5563] hover:text-gray-900 cursor-pointer transition-colors">
                   <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  <span>Choose a photo</span>
+                  <span>{compressingPhoto ? 'Compressing photo...' : 'Choose a photo (auto-compressed)'}</span>
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
+                    disabled={compressingPhoto}
                     onChange={handlePhotoChange}
                     className="hidden"
                   />

@@ -22,6 +22,25 @@
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: #596F80;
   }
+
+  .gallery-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #9CA3AF #EFECE3;
+  }
+  .gallery-scrollbar::-webkit-scrollbar {
+    height: 8px;
+  }
+  .gallery-scrollbar::-webkit-scrollbar-track {
+    background: #EFECE3;
+    border-radius: 9999px;
+  }
+  .gallery-scrollbar::-webkit-scrollbar-thumb {
+    background: #9CA3AF;
+    border-radius: 9999px;
+  }
+  .gallery-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #0B2D5B;
+  }
 }
 @layer base {
   html {
