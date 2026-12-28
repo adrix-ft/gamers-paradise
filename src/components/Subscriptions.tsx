@@ -1,4 +1,4 @@
-import { Check, ShoppingCart, MessageCircle, Crown, Sparkles, Repeat, Info, ChevronDown, ArrowRight } from 'lucide-react';
+import { Check, ShoppingCart, MessageCircle, Crown, Repeat, Info, ChevronDown, ArrowRight } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { buildWhatsAppOrderUrl } from '../utils/image';
 import { useState } from 'react';
@@ -349,21 +349,18 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
 
               {/* Selected Plan Summary & Actions */}
               <div className="pt-3.5 sm:pt-5 border-t border-[#E5E7EB] space-y-2.5 sm:space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-[#6B7280]">
-                      {tier.selection.access} • {tier.selection.duration}
-                    </div>
-                    <div className="flex items-baseline gap-2 mt-0.5">
-                      <span className="text-xl sm:text-3xl font-black text-gray-900">
-                        ₹{price.toLocaleString('en-IN')}
-                      </span>
-                      <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
-                        ₹{storePrice.toLocaleString('en-IN')}
-                      </span>
-                    </div>
+                <div>
+                  <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-[#6B7280]">
+                    {tier.selection.access} • {tier.selection.duration}
                   </div>
-                  <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-amber-500" />
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-xl sm:text-3xl font-black text-gray-900">
+                      ₹{price.toLocaleString('en-IN')}
+                    </span>
+                    <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
+                      ₹{storePrice.toLocaleString('en-IN')}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 sm:gap-3">
