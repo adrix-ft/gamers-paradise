@@ -100,7 +100,7 @@ export default function AdminLogin() {
             </div>
             <button 
               type="submit"
-              className="w-full bg-[#E5E7EB] hover:bg-[#D1D5DB] text-gray-900 px-4 py-4 rounded font-black uppercase tracking-widest text-sm transition-colors mt-2 shadow-lg"
+              className="w-full bg-gray-900 hover:bg-[#0B2D5B] text-white px-4 py-4 rounded-xl font-black uppercase tracking-widest text-sm transition-colors mt-2 shadow-lg cursor-pointer"
             >
               Secure Login
             </button>

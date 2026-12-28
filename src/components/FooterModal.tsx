@@ -157,7 +157,7 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
         <div className="px-6 py-4 bg-[#F5F4EE] border-t border-[#E5E7EB] flex justify-end">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#E5E7EB] to-[#D1D5DB] hover:from-[#D1D5DB] hover:to-[#596F80] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-[#0B2D5B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
           >
             Close
           </button>

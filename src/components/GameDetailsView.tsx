@@ -277,7 +277,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
         <p>The requested game could not be found in our catalog.</p>
         <button
           onClick={() => setSelectedCategory('Shop Games')}
-          className="mt-6 px-6 py-2 rounded-full bg-[#E5E7EB] hover:bg-[#D1D5DB] text-gray-900 font-bold transition-colors cursor-pointer"
+          className="mt-6 px-6 py-2.5 rounded-full bg-gray-900 hover:bg-[#0B2D5B] text-white font-bold transition-colors cursor-pointer shadow-sm"
         >
           Browse Shop Games
         </button>
@@ -498,7 +498,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                       }}
                       className={`flex-1 py-1.5 sm:py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
                         selectedConsole === plat
-                          ? 'bg-[#E5E7EB] text-gray-900 shadow-sm'
+                          ? 'bg-gray-900 text-white shadow-sm'
                           : 'text-[#4B5563] hover:text-[#1F2937]'
                       }`}
                     >
@@ -530,7 +530,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                       onClick={() => setRentAccessType('primary')}
                       className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
                         activeAccessType === 'primary'
-                          ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
+                          ? 'bg-white border-gray-900 ring-1 ring-gray-900/15 shadow-sm'
                           : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
                       }`}
                     >
@@ -573,7 +573,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                       onClick={() => setRentAccessType('secondary')}
                       className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
                         activeAccessType === 'secondary'
-                          ? 'bg-[#E5E7EB] border-[#D1D5DB] shadow-sm'
+                          ? 'bg-white border-gray-900 ring-1 ring-gray-900/15 shadow-sm'
                           : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
                       }`}
                     >

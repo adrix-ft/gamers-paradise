@@ -136,7 +136,7 @@ export default function CartDrawer() {
               <button 
                 onClick={() => !isSubmitting && setIsCartOpen(false)} 
                 disabled={isSubmitting}
-                className="p-2 text-[#4B5563] hover:text-gray-900 bg-[#FCFBF6] rounded-full hover:bg-[#E5E7EB] transition-colors disabled:opacity-50"
+                className="p-2 text-[#374151] hover:text-white bg-white rounded-full hover:bg-gray-900 border border-[#D1D5DB] transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -144,9 +144,9 @@ export default function CartDrawer() {
             
             <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-[#F5F4EE]">
               {cart.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-[#D1D5DB]">
+                <div className="h-full flex flex-col items-center justify-center text-[#6B7280]">
                   <div className="text-6xl mb-4">🛒</div>
-                  <p className="text-sm font-medium tracking-wide">Your cart is empty.</p>
+                  <p className="text-sm font-semibold tracking-wide">Your cart is empty.</p>
                 </div>
               ) : (
                 <AnimatePresence>
@@ -168,7 +168,7 @@ export default function CartDrawer() {
                         
                         <div className="flex-1 z-10 min-w-0 pr-1">
                           <h3 className="text-sm font-bold text-[#1F2937] leading-snug">
-                            {item.title} {item.purchaseType === 'rent' && <span className="text-orange-400 text-[10px] ml-1 uppercase">(Rent: {item.rentPeriod || 'Limited'})</span>}
+                            {item.title} {item.purchaseType === 'rent' && <span className="text-amber-700 text-[10px] ml-1 uppercase font-extrabold">(Rent: {item.rentPeriod || 'Limited'})</span>}
                           </h3>
                           
                           {platforms.length > 0 && (
@@ -183,9 +183,9 @@ export default function CartDrawer() {
 
                           <div className="flex items-center gap-1.5 mt-1">
                             {item.onSale && item.originalPrice && item.purchaseType !== 'rent' && (
-                              <span className="text-xs font-bold text-red-400 line-through decoration-red-400/50">{item.originalPrice}</span>
+                              <span className="text-xs font-bold text-red-600 line-through decoration-red-400/70">{item.originalPrice}</span>
                             )}
-                            <p className="text-[#D1D5DB] text-xs font-semibold">
+                            <p className="text-gray-900 text-xs font-black">
                               {item.purchaseType === 'rent' ? (item.rentPrice || item.price) : item.price}
                             </p>
                           </div>
@@ -195,7 +195,8 @@ export default function CartDrawer() {
                           <button 
                             onClick={() => !isSubmitting && removeFromCart(item.title)} 
                             disabled={isSubmitting}
-                            className="p-2 text-[#D1D5DB] hover:text-red-400 transition-colors bg-[#F5F4EE] rounded-full border border-[#E5E7EB] disabled:opacity-50 cursor-pointer"
+                            className="p-2 text-[#4B5563] hover:text-red-600 hover:bg-red-50 hover:border-red-200 transition-colors bg-[#F5F4EE] rounded-full border border-[#D1D5DB] disabled:opacity-50 cursor-pointer"
+                            aria-label={`Remove ${item.title}`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -209,23 +210,23 @@ export default function CartDrawer() {
             
             {cart.length > 0 && (
               <div className="p-6 border-t border-[#E5E7EB] bg-[#F5F4EE] space-y-4">
-                <div className="space-y-3 bg-[#FCFBF6]/60 p-3.5 rounded-xl border border-[#E5E7EB]">
-                  <p className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">Customer Details</p>
+                <div className="space-y-3 bg-[#FCFBF6] p-3.5 rounded-xl border border-[#D1D5DB]">
+                  <p className="text-[11px] font-black text-[#1F2937] uppercase tracking-wider">Customer Details</p>
                   
                   <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#D1D5DB]" />
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B7280]" />
                     <input
                       type="text"
                       placeholder="Your Name (Letters only)"
                       value={customerName}
                       disabled={isSubmitting}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-lg py-2 pl-9 pr-3 text-xs text-gray-900 placeholder:text-[#D1D5DB] focus:outline-none focus:border-[#D1D5DB] disabled:opacity-50"
+                      className="w-full bg-white border border-[#D1D5DB] rounded-lg py-2.5 pl-9 pr-3 text-xs font-medium text-gray-900 placeholder:text-[#6B7280] focus:outline-none focus:border-[#0B2D5B] focus:ring-1 focus:ring-[#0B2D5B]/20 disabled:opacity-50"
                     />
                   </div>
 
                   <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#D1D5DB]" />
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B7280]" />
                     <input
                       type="tel"
                       placeholder="Mobile Number (10 digits)"
@@ -233,12 +234,12 @@ export default function CartDrawer() {
                       disabled={isSubmitting}
                       onChange={handlePhoneChange}
                       maxLength={10}
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-lg py-2 pl-9 pr-3 text-xs text-gray-900 placeholder:text-[#D1D5DB] focus:outline-none focus:border-[#D1D5DB] disabled:opacity-50"
+                      className="w-full bg-white border border-[#D1D5DB] rounded-lg py-2.5 pl-9 pr-3 text-xs font-medium text-gray-900 placeholder:text-[#6B7280] focus:outline-none focus:border-[#0B2D5B] focus:ring-1 focus:ring-[#0B2D5B]/20 disabled:opacity-50"
                     />
                   </div>
 
                   {formError && (
-                    <p className="text-[11px] font-bold text-red-400 tracking-wide">{formError}</p>
+                    <p className="text-[11px] font-bold text-red-600 tracking-wide">{formError}</p>
                   )}
                 </div>
 
@@ -268,18 +269,18 @@ export default function CartDrawer() {
                   <button 
                     onClick={() => !isSubmitting && clearCart()}
                     disabled={isSubmitting}
-                    className="px-4 py-3 rounded-lg font-bold tracking-widest text-xs text-[#4B5563] bg-[#FCFBF6] hover:bg-[#E5E7EB] transition-colors border border-[#E5E7EB] uppercase disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-3 rounded-xl font-bold tracking-widest text-xs text-[#374151] bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-300 transition-colors border border-[#D1D5DB] uppercase disabled:opacity-50 cursor-pointer"
                   >
                     Clear
                   </button>
                   <button 
                     onClick={handleCheckout}
                     disabled={isSubmitting}
-                    className="flex-1 flex items-center justify-center gap-2 bg-[#E5E7EB] hover:bg-[#D1D5DB] border border-[#D1D5DB] text-[#1F2937] py-3 rounded-lg font-bold tracking-widest text-xs uppercase transition-all shadow-[0_0_15px_rgba(37,55,69,0.4)] disabled:opacity-50 cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-2 bg-gray-900 hover:bg-[#0B2D5B] text-white py-3.5 rounded-xl font-black tracking-widest text-xs uppercase transition-all shadow-md disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin text-gray-900" />
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
                         <span>Processing...</span>
                       </>
                     ) : (
