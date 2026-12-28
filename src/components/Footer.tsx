@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Globe, ExternalLink, Code2 } from 'lucide-react';
+import { Globe, ExternalLink, Code2, Lock } from 'lucide-react';
 import ContactModal from './ContactModal';
 import FooterModal from './FooterModal';
 import BrandLogo from './BrandLogo';
 import { useStore } from '../context/StoreContext';
 
 export default function Footer() {
-  const { setSelectedCategory, setShopOffersOnly } = useStore();
+  const { setSelectedCategory, setShopOffersOnly, setShowAdminLogin } = useStore();
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'discount' | 'privacy' | 'legal' | 'terms' | 'about' | null>(null);
 
@@ -120,25 +120,36 @@ export default function Footer() {
             &copy; {new Date().getFullYear()} Gamers Paradise. All Rights Reserved.
           </div>
 
-          <a
-            href="https://github.com/adrix-ft"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-[#FCFBF6]/80 border border-[#E5E7EB] hover:border-[#D1D5DB] transition-all flex items-center gap-2 group shadow-sm"
-          >
-            <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#F5F4EE] border border-[#E5E7EB] flex items-center justify-center text-[#1F2937]">
-              <Code2 className="w-2.5 h-2.5" />
-            </div>
-            <div className="text-left">
-              <div className="text-[7px] sm:text-[8px] uppercase tracking-wider text-[#4B5563]">
-                Created &amp; Managed by
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowAdminLogin(true)}
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-[#FCFBF6]/80 border border-[#E5E7EB] hover:border-[#D1D5DB] hover:text-gray-900 text-[#4B5563] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <Lock className="w-3 h-3" />
+              <span>Admin</span>
+            </button>
+
+            <a
+              href="https://github.com/adrix-ft"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-[#FCFBF6]/80 border border-[#E5E7EB] hover:border-[#D1D5DB] transition-all flex items-center gap-2 group shadow-sm"
+            >
+              <div className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#F5F4EE] border border-[#E5E7EB] flex items-center justify-center text-[#1F2937]">
+                <Code2 className="w-2.5 h-2.5" />
               </div>
-              <div className="text-[10px] sm:text-[11px] text-[#1F2937] font-bold flex items-center gap-1 group-hover:text-gray-900">
-                <span>Adarsh</span>
-                <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+              <div className="text-left">
+                <div className="text-[7px] sm:text-[8px] uppercase tracking-wider text-[#4B5563]">
+                  Created &amp; Managed by
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-[#1F2937] font-bold flex items-center gap-1 group-hover:text-gray-900">
+                  <span>Adarsh</span>
+                  <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+                </div>
               </div>
-            </div>
-          </a>
+            </a>
+          </div>
         </div>
       </div>
 
