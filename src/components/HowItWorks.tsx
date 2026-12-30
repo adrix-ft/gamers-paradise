@@ -219,7 +219,7 @@ export default function HowItWorks({ embedded = false }: HowItWorksProps) {
             <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" />
             <span>Step-by-Step Setup &amp; Return Guide</span>
           </div>
-          <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-wider">
+          <h1 className="text-lg sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-wider">
             How It Works
           </h1>
           <p className="hidden sm:block text-[#4B5563] text-xs sm:text-sm max-w-2xl">
@@ -229,11 +229,11 @@ export default function HowItWorks({ embedded = false }: HowItWorksProps) {
       )}
 
       {/* Top Mode Switcher: Get Access | Return | Primary vs Secondary | Rules */}
-      <div className="grid grid-cols-4 gap-1 sm:gap-2 max-w-3xl mx-auto p-1.5 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm">
+      <div className="grid grid-cols-4 gap-1 sm:gap-2 max-w-3xl mx-auto p-1 sm:p-1.5 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm">
         <button
           type="button"
           onClick={() => setActiveGuide('access')}
-          className={`flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-3 rounded-xl text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-3 rounded-xl text-[9.5px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeGuide === 'access'
               ? 'bg-gray-900 text-white shadow'
               : 'text-[#4B5563] hover:text-gray-900'
@@ -247,7 +247,7 @@ export default function HowItWorks({ embedded = false }: HowItWorksProps) {
         <button
           type="button"
           onClick={() => setActiveGuide('return')}
-          className={`flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-3 rounded-xl text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-3 rounded-xl text-[9.5px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeGuide === 'return'
               ? 'bg-gray-900 text-white shadow'
               : 'text-[#4B5563] hover:text-gray-900'
@@ -261,7 +261,7 @@ export default function HowItWorks({ embedded = false }: HowItWorksProps) {
         <button
           type="button"
           onClick={() => setActiveGuide('compare')}
-          className={`flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-3 rounded-xl text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-3 rounded-xl text-[9.5px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeGuide === 'compare'
               ? 'bg-gray-900 text-white shadow'
               : 'text-[#4B5563] hover:text-gray-900'
@@ -275,7 +275,7 @@ export default function HowItWorks({ embedded = false }: HowItWorksProps) {
         <button
           type="button"
           onClick={() => setActiveGuide('rules')}
-          className={`flex items-center justify-center gap-1 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-3 rounded-xl text-[10px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 py-2 sm:py-3 px-1 sm:px-3 rounded-xl text-[9.5px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
             activeGuide === 'rules'
               ? 'bg-gray-900 text-white shadow'
               : 'text-[#4B5563] hover:text-gray-900'
@@ -287,7 +287,7 @@ export default function HowItWorks({ embedded = false }: HowItWorksProps) {
       </div>
 
       {/* Main Content Card */}
-      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-md sm:shadow-lg">
+      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-3 sm:p-8 shadow-md sm:shadow-lg">
         {activeGuide === 'rules' ? (
           <div className="space-y-4 sm:space-y-6">
             <div className="text-center space-y-1">

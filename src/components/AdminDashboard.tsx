@@ -39,6 +39,7 @@ import { GAME_GENRES, parseGameGenres } from '../utils/genres';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://gamers-paradise-umzl.onrender.com';
 
 type AdminTab = 'games' | 'hero' | 'subscriptions' | 'proofs' | 'rents';
+type GameModalTab = 'info' | 'pricing' | 'media' | 'about';
 type StatusFilter = 'all' | 'live' | 'hidden';
 type PlatformFilter = 'all' | 'ps5' | 'ps4' | 'missing_cover';
 type SortOption = 'az' | 'za' | 'priceLow' | 'priceHigh' | 'custom';
@@ -61,6 +62,7 @@ interface GameFormState {
   ps4Secondary: string;
   ps4Secondary2m: string;
   ps4Secondary3m: string;
+  allowedMonths: number[];
   mrp: string;
   customCoverUrl: string;
   horizontalCoverUrl: string;
@@ -108,6 +110,7 @@ function gameToFormState(game?: Game): GameFormState {
       ps4Secondary: '',
       ps4Secondary2m: '',
       ps4Secondary3m: '',
+      allowedMonths: [1, 2, 3],
       mrp: '',
       customCoverUrl: '',
       horizontalCoverUrl: '',
@@ -134,6 +137,10 @@ function gameToFormState(game?: Game): GameFormState {
   const cats = (game.categories || []).map((c) => c.toUpperCase());
   const hasPS5 = cats.includes('PS5') || Boolean(ps5Primary || ps5Secondary);
   const hasPS4 = cats.includes('PS4') || Boolean(ps4Primary || ps4Secondary);
+  const rawAllowed = Array.isArray(game.allowedMonths) && game.allowedMonths.length > 0
+    ? ([1, 2, 3] as const).filter((m) => game.allowedMonths!.includes(m))
+    : [1, 2, 3];
+  const allowedMonths = rawAllowed.includes(1) ? [...rawAllowed] : [1, ...rawAllowed];
 
   return {
     title: game.title,
@@ -153,6 +160,7 @@ function gameToFormState(game?: Game): GameFormState {
     ps4Secondary,
     ps4Secondary2m,
     ps4Secondary3m,
+    allowedMonths,
     mrp: stripDigits(game.officialStorePrice || game.originalPrice),
     customCoverUrl: game.customCoverUrl || '',
     horizontalCoverUrl: game.horizontalCoverUrl || '',
@@ -212,6 +220,7 @@ function formStateToGame(form: GameFormState): Game {
     isRentable: form.isAvailable,
     isAvailable: form.isAvailable,
     showInHero: form.showInHero,
+    allowedMonths: [1, 2, 3].filter((m) => m === 1 || form.allowedMonths.includes(m)),
     categories,
     variants: variants.length > 0 ? variants : form.originalGame?.variants || [],
     customCoverUrl: form.customCoverUrl.trim(),
@@ -243,6 +252,8 @@ export default function AdminDashboard() {
     showToast,
     setConfirmReq,
     setSelectedCategory,
+    customGenres,
+    saveCustomGenres,
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('games');
@@ -258,12 +269,59 @@ export default function AdminDashboard() {
 
   // Edit / Add game modal state
   const [showGameModal, setShowGameModal] = useState(false);
+  const [gameModalTab, setGameModalTab] = useState<GameModalTab>('info');
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
   const [formData, setFormData] = useState<GameFormState>(gameToFormState());
   const [steamResults, setSteamResults] = useState<any[]>([]);
   const [isSearchingSteam, setIsSearchingSteam] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isSavingGame, setIsSavingGame] = useState(false);
+  const [newCustomGenre, setNewCustomGenre] = useState('');
+
+  const allGenreOptions = useMemo(() => {
+    const builtInSet = new Set<string>(GAME_GENRES.map((g) => g.toLowerCase()));
+    const seen = new Map<string, { label: string; isCustom: boolean }>();
+    for (const g of GAME_GENRES) {
+      seen.set(g.toLowerCase(), { label: g, isCustom: false });
+    }
+    for (const g of customGenres) {
+      const k = g.trim().toLowerCase();
+      if (k && !seen.has(k)) {
+        seen.set(k, { label: g.trim(), isCustom: true });
+      }
+    }
+    for (const game of catalog) {
+      for (const g of parseGameGenres(game.genre)) {
+        const k = g.toLowerCase();
+        if (k && !seen.has(k)) {
+          seen.set(k, { label: g, isCustom: !builtInSet.has(k) });
+        }
+      }
+    }
+    return Array.from(seen.values());
+  }, [customGenres, catalog]);
+
+  const handleAddCustomGenre = async (rawName?: string) => {
+    const cleaned = (rawName ?? newCustomGenre).trim();
+    if (!cleaned) return;
+    const existsInBuiltIn = GAME_GENRES.some((g) => g.toLowerCase() === cleaned.toLowerCase());
+    const existsInCustom = customGenres.some((g) => g.toLowerCase() === cleaned.toLowerCase());
+    if (!existsInBuiltIn && !existsInCustom) {
+      await saveCustomGenres([...customGenres, cleaned]);
+      showToast(`Saved custom genre "${cleaned}"`, 'success');
+    }
+    const current = parseGameGenres(formData.genre);
+    if (!current.some((g) => g.toLowerCase() === cleaned.toLowerCase())) {
+      setFormData((prev) => ({ ...prev, genre: [...parseGameGenres(prev.genre), cleaned].join(', ') }));
+    }
+    setNewCustomGenre('');
+  };
+
+  const handleRemoveCustomGenre = async (genreToRemove: string) => {
+    const next = customGenres.filter((g) => g.toLowerCase() !== genreToRemove.toLowerCase());
+    await saveCustomGenres(next);
+    showToast(`Removed saved genre "${genreToRemove}"`, 'info');
+  };
 
   // Hero tab state
   const [heroAddSearch, setHeroAddSearch] = useState('');
@@ -458,6 +516,7 @@ export default function AdminDashboard() {
 
   const openAddGame = () => {
     setEditingTitle(null);
+    setGameModalTab('info');
     setFormData(gameToFormState());
     setSteamResults([]);
     setShowGameModal(true);
@@ -465,6 +524,7 @@ export default function AdminDashboard() {
 
   const openEditGame = (game: Game) => {
     setEditingTitle(game.title);
+    setGameModalTab('info');
     setFormData(gameToFormState(game));
     setSteamResults([]);
     setShowGameModal(true);
@@ -538,8 +598,16 @@ export default function AdminDashboard() {
       return;
     }
     const gameObj = formStateToGame(formData);
+    const builtInSet = new Set<string>(GAME_GENRES.map((g) => g.toLowerCase()));
+    const customSet = new Set<string>(customGenres.map((g) => g.toLowerCase()));
+    const newlyTypedGenres = parseGameGenres(gameObj.genre).filter(
+      (g) => !builtInSet.has(g.toLowerCase()) && !customSet.has(g.toLowerCase())
+    );
     setIsSavingGame(true);
     try {
+      if (newlyTypedGenres.length > 0) {
+        await saveCustomGenres([...customGenres, ...newlyTypedGenres]);
+      }
       if (editingTitle) {
         await updateGame(editingTitle, gameObj);
         showToast(`Updated ${gameObj.title}`, 'success');
@@ -851,24 +919,25 @@ export default function AdminDashboard() {
     setEditingSubId(null);
   };
 
-  const navItems: Array<{ id: AdminTab; label: string; icon: any; badge?: number }> = [
-    { id: 'games', label: 'Games', icon: Gamepad2, badge: stats.live },
-    { id: 'hero', label: 'Hero Banner', icon: Star, badge: stats.heroCount },
-    { id: 'subscriptions', label: 'PS Plus & Subs', icon: Crown },
-    { id: 'proofs', label: 'Reviews & Proofs', icon: ShieldCheck, badge: reviews.length + proofs.length },
-    { id: 'rents', label: 'Rent Tracker', icon: Clock, badge: stats.activeRents },
+  const navItems: Array<{ id: AdminTab; label: string; shortLabel: string; icon: any; badge?: number }> = [
+    { id: 'games', label: 'Games', shortLabel: 'Games', icon: Gamepad2, badge: stats.live },
+    { id: 'hero', label: 'Hero Banner', shortLabel: 'Hero', icon: Star, badge: stats.heroCount },
+    { id: 'subscriptions', label: 'PS Plus & Subs', shortLabel: 'PS Plus', icon: Crown },
+    { id: 'proofs', label: 'Reviews & Proofs', shortLabel: 'Reviews', icon: ShieldCheck, badge: reviews.length + proofs.length },
+    { id: 'rents', label: 'Rent Tracker', shortLabel: 'Rents', icon: Clock, badge: stats.activeRents },
   ];
 
   return (
-    <div className="min-h-screen bg-[#F5F4EE] text-[#1F2937] font-sans pb-12">
+    <div className="min-h-screen bg-[#F5F4EE] text-[#1F2937] font-sans pb-24 md:pb-12">
       {/* Top Header */}
       <header className="sticky top-0 z-40 bg-[#FCFBF6]/95 backdrop-blur-md border-b border-[#E5E7EB]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <BrandMark variant="badge" className="w-9 h-9 shrink-0 shadow-xs" />
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-13 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <BrandMark variant="badge" className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 shadow-xs" />
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#0B2D5B] truncate">
-                Gamers Paradise Admin
+              <h1 className="text-xs sm:text-base font-bold uppercase tracking-wider text-[#0B2D5B] truncate">
+                <span className="sm:hidden">Admin</span>
+                <span className="hidden sm:inline">Gamers Paradise Admin</span>
               </h1>
               <p className="hidden sm:block text-[11px] text-[#6B7280] font-medium truncate">
                 Manage catalogue, PS5/PS4 pricing, Hero banner, proofs &amp; active rents
@@ -876,11 +945,20 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openAddGame}
+              className="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B2D5B] hover:bg-[#0B2D5B]/90 text-white text-[11px] font-semibold uppercase tracking-wider shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add</span>
+            </button>
             <button
               type="button"
               onClick={() => handlePreviewStore()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#1F2937] text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#1F2937] text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer"
+              title="View Store"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">View Store</span>
@@ -888,7 +966,8 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer"
+              title="Logout"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -896,8 +975,8 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 overflow-x-auto hide-scrollbar">
+        {/* Desktop Navigation Tabs (Mobile uses fixed bottom tab bar) */}
+        <div className="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 overflow-x-auto hide-scrollbar">
           <div className="flex items-center gap-1 pb-2 pt-1 min-w-max">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -931,12 +1010,12 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 space-y-3.5 sm:space-y-5">
         {/* ================= GAMES TAB ================= */}
         {activeTab === 'games' && (
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
             {/* Clickable KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
               {[
                 {
                   label: 'Live on Store',
@@ -987,25 +1066,25 @@ export default function AdminDashboard() {
                   key={kpi.label}
                   type="button"
                   onClick={kpi.onClick}
-                  className={`text-left bg-[#FCFBF6] rounded-2xl p-4 border transition-all cursor-pointer ${
+                  className={`text-left bg-[#FCFBF6] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border transition-all cursor-pointer ${
                     kpi.active
                       ? 'border-[#0B2D5B] ring-1 ring-[#0B2D5B]/20 shadow-sm'
                       : 'border-[#E5E7EB] hover:border-[#D1D5DB]'
                   }`}
                 >
-                  <div className="text-[10px] font-medium uppercase tracking-widest text-[#6B7280]">
+                  <div className="text-[9px] sm:text-[10px] font-medium uppercase tracking-wider sm:tracking-widest text-[#6B7280] truncate">
                     {kpi.label}
                   </div>
-                  <div className={`text-2xl font-bold mt-1 ${kpi.accent}`}>{kpi.value}</div>
+                  <div className={`text-lg sm:text-2xl font-bold mt-0.5 sm:mt-1 ${kpi.accent}`}>{kpi.value}</div>
                 </button>
               ))}
             </div>
 
             {/* Toolbar */}
-            <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-4 flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between shadow-xs">
-              <div className="flex flex-col sm:flex-row gap-2.5 flex-1">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 flex flex-col lg:flex-row gap-2 sm:gap-3 lg:items-center lg:justify-between shadow-xs">
+              <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2 sm:gap-2.5 flex-1">
+                <div className="relative col-span-2 sm:flex-1 sm:max-w-sm">
+                  <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder="Search games..."
@@ -1014,7 +1093,7 @@ export default function AdminDashboard() {
                       setSearchTerm(e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-xs font-medium text-gray-900 placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#0B2D5B]"
+                    className="w-full pl-8 sm:pl-9 pr-3 py-2 sm:py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-xs font-medium text-gray-900 placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#0B2D5B]"
                   />
                 </div>
 
@@ -1024,7 +1103,7 @@ export default function AdminDashboard() {
                     setStatusFilter(e.target.value as StatusFilter);
                     setCurrentPage(1);
                   }}
-                  className="px-3 py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-xs font-bold uppercase tracking-wider text-[#1F2937] focus:outline-none focus:border-[#0B2D5B]"
+                  className="px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#1F2937] focus:outline-none focus:border-[#0B2D5B]"
                 >
                   <option value="live">Live Only</option>
                   <option value="hidden">Hidden Only</option>
@@ -1037,7 +1116,7 @@ export default function AdminDashboard() {
                     setPlatformFilter(e.target.value as PlatformFilter);
                     setCurrentPage(1);
                   }}
-                  className="px-3 py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-xs font-bold uppercase tracking-wider text-[#1F2937] focus:outline-none focus:border-[#0B2D5B]"
+                  className="px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#1F2937] focus:outline-none focus:border-[#0B2D5B]"
                 >
                   <option value="all">All Platforms</option>
                   <option value="ps5">PS5</option>
@@ -1051,7 +1130,7 @@ export default function AdminDashboard() {
                     setSortBy(e.target.value as SortOption);
                     setCurrentPage(1);
                   }}
-                  className="px-3 py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-xs font-bold uppercase tracking-wider text-[#1F2937] focus:outline-none focus:border-[#0B2D5B]"
+                  className="px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#1F2937] focus:outline-none focus:border-[#0B2D5B]"
                 >
                   <option value="az">A – Z</option>
                   <option value="za">Z – A</option>
@@ -1059,9 +1138,21 @@ export default function AdminDashboard() {
                   <option value="priceHigh">Price: High–Low</option>
                   <option value="custom">Database Order</option>
                 </select>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewAll((v) => !v);
+                    setCurrentPage(1);
+                  }}
+                  className="sm:hidden inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[10px] font-medium uppercase tracking-wider text-[#374151] cursor-pointer"
+                >
+                  {viewAll ? <Layers className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
+                  <span>{viewAll ? 'Pages' : 'View All'}</span>
+                </button>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden sm:flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -1120,13 +1211,13 @@ export default function AdminDashboard() {
                     return (
                       <div
                         key={`${game.title}-${game.customCoverUrl || ''}`}
-                        className={`p-3.5 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center gap-3 hover:bg-[#F5F4EE]/60 transition-colors ${
+                        className={`p-3 sm:px-4 sm:py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 hover:bg-[#F5F4EE]/60 transition-colors ${
                           !live ? 'opacity-70' : ''
                         }`}
                       >
                         {/* Cover + Title */}
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="w-11 h-14 rounded-lg border border-[#E5E7EB] bg-[#F5F4EE] overflow-hidden shrink-0 flex items-center justify-center">
+                        <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+                          <div className="w-10 h-13 sm:w-11 sm:h-14 rounded-lg border border-[#E5E7EB] bg-[#F5F4EE] overflow-hidden shrink-0 flex items-center justify-center">
                             {hasCover ? (
                               <img
                                 src={game.customCoverUrl}
@@ -1152,6 +1243,13 @@ export default function AdminDashboard() {
                               {game.genre && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-[#0B2D5B] border border-blue-200 font-medium uppercase tracking-wider">
                                   {game.genre}
+                                </span>
+                              )}
+                              {Array.isArray(game.allowedMonths) && game.allowedMonths.length < 3 && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-300 font-medium uppercase tracking-wider">
+                                  {game.allowedMonths.length === 1
+                                    ? '1M Only'
+                                    : game.allowedMonths.map((m) => `${m}M`).join('/')}
                                 </span>
                               )}
                             </div>
@@ -1192,12 +1290,12 @@ export default function AdminDashboard() {
                         </div>
 
                         {/* Quick Toggles & Actions */}
-                        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-14 sm:pl-0">
+                        <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0 pl-0 sm:pl-0 pt-1 sm:pt-0 border-t border-[#E5E7EB]/60 sm:border-t-0">
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleToggleAvailability(game)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg border text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
                                 live
                                   ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
                                   : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
@@ -1211,7 +1309,7 @@ export default function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleHero(game)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg border text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
                                 game.showInHero
                                   ? 'bg-amber-100 border-amber-300 text-amber-900'
                                   : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280] hover:text-gray-900'
@@ -1226,14 +1324,15 @@ export default function AdminDashboard() {
                             </button>
                           </div>
 
-                          <div className="flex items-center gap-1 border-l border-[#E5E7EB] pl-2">
+                          <div className="flex items-center gap-1 sm:border-l sm:border-[#E5E7EB] sm:pl-2">
                             <button
                               type="button"
                               onClick={() => openEditGame(game)}
-                              className="p-2 rounded-lg text-[#374151] hover:bg-[#E5E7EB] cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 sm:p-2 rounded-lg bg-blue-50 sm:bg-transparent text-[#0B2D5B] sm:text-[#374151] hover:bg-blue-100 sm:hover:bg-[#E5E7EB] text-[10px] font-semibold cursor-pointer transition-colors"
                               title="Edit game"
                             >
-                              <Edit2 className="w-4 h-4" />
+                              <Edit2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                              <span className="sm:hidden">Edit</span>
                             </button>
                             <button
                               type="button"
@@ -1251,10 +1350,11 @@ export default function AdminDashboard() {
                                   onConfirm: () => removeGame(game.title),
                                 })
                               }
-                              className="p-2 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-2 py-1 sm:p-2 rounded-lg bg-red-50 sm:bg-transparent text-red-600 hover:bg-red-100 sm:hover:bg-red-50 text-[10px] font-semibold cursor-pointer transition-colors"
                               title="Delete permanently"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                              <span className="sm:hidden">Delete</span>
                             </button>
                           </div>
                         </div>
@@ -2045,10 +2145,10 @@ export default function AdminDashboard() {
         )}
       </main>
 
-      {/* ================= EDIT / ADD GAME MODAL ================= */}
+      {/* ================= TABBED EDIT / ADD GAME MODAL ================= */}
       <AnimatePresence>
         {showGameModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -2060,408 +2160,549 @@ export default function AdminDashboard() {
               initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 16, scale: 0.98 }}
-              className="relative z-10 w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-2xl"
+              className="relative z-10 w-full max-w-2xl max-h-[88dvh] sm:max-h-[90vh] bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
             >
-              <div className="sticky top-0 z-10 bg-[#FCFBF6] border-b border-[#E5E7EB] px-5 py-4 flex items-center justify-between">
-                <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
-                  {editingTitle ? 'Edit Game' : 'Add New Game'}
+              {/* Sticky Header */}
+              <div className="bg-[#FCFBF6] border-b border-[#E5E7EB] px-4 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between shrink-0">
+                <h2 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#0B2D5B] flex items-center gap-2">
+                  <Gamepad2 className="w-4 h-4" />
+                  <span>{editingTitle ? 'Edit Game' : 'Add Game'}</span>
                 </h2>
                 <button
                   type="button"
                   onClick={() => setShowGameModal(false)}
                   className="p-1.5 rounded-lg hover:bg-[#E5E7EB] text-[#4B5563] cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               </div>
 
-              <form onSubmit={handleSaveGame} className="p-5 grid grid-cols-1 md:grid-cols-3 gap-5">
-                {/* Left: Cover Preview */}
-                <div className="space-y-3">
-                  <div className="aspect-[3/4] rounded-xl border border-[#E5E7EB] bg-[#F5F4EE] overflow-hidden flex items-center justify-center">
-                    {formData.customCoverUrl ? (
-                      <img
-                        src={formData.customCoverUrl}
-                        alt="Cover preview"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="text-center p-4 text-[#9CA3AF]">
-                        <ImageIcon className="w-8 h-8 mx-auto mb-1" />
-                        <span className="text-[11px] font-semibold">No cover yet</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] font-medium uppercase tracking-wider text-gray-900 cursor-pointer">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{isUploadingCover ? 'Uploading...' : 'Upload Cover'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={isUploadingCover}
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleCoverUpload(f);
-                        e.target.value = '';
-                      }}
-                    />
-                  </label>
-
-                  <div className="space-y-1">
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                      Cover URL
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.customCoverUrl}
-                      onChange={(e) => setFormData({ ...formData, customCoverUrl: e.target.value })}
-                      placeholder="https://..."
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                      Wide Hero Banner URL
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.horizontalCoverUrl}
-                      onChange={(e) =>
-                        setFormData({ ...formData, horizontalCoverUrl: e.target.value })
-                      }
-                      placeholder="Optional horizontal image"
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                    />
-                  </div>
+              {/* Clean Sub-Tabs (Info | Pricing | Media | About) */}
+              <div className="px-3 sm:px-5 py-2 bg-[#FCFBF6] border-b border-[#E5E7EB] shrink-0">
+                <div className="grid grid-cols-4 gap-1 p-1 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
+                  {(
+                    [
+                      { id: 'info', label: 'Info' },
+                      { id: 'pricing', label: 'Pricing' },
+                      { id: 'media', label: 'Media' },
+                      { id: 'about', label: 'About' },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setGameModalTab(t.id)}
+                      className={`py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
+                        gameModalTab === t.id
+                          ? 'bg-white text-[#0B2D5B] shadow-xs border border-[#E5E7EB]'
+                          : 'text-[#6B7280] hover:text-gray-900'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                {/* Right: Details & Pricing */}
-                <div className="md:col-span-2 space-y-4">
-                  {/* Title + Steam Auto-Fill */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                      Game Title
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        required
-                        value={formData.title}
-                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                        className="flex-1 bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => searchSteam(formData.title)}
-                        disabled={isSearchingSteam}
-                        className="px-3.5 py-2.5 rounded-xl bg-[#0B2D5B] hover:bg-[#0B2D5B]/90 text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50 shrink-0 inline-flex items-center gap-1.5"
-                        title="Auto-fill cover, screenshots & description from Steam"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        <span>{isSearchingSteam ? '...' : 'Auto-fill'}</span>
-                      </button>
-                    </div>
-                    {steamResults.length > 0 && (
-                      <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-1.5 max-h-44 overflow-y-auto space-y-1">
-                        <div className="flex justify-between items-center px-2 py-0.5 text-[10px] font-medium uppercase text-[#6B7280]">
-                          <span>Pick match to fill cover &amp; details</span>
-                          <button
-                            type="button"
-                            onClick={() => setSteamResults([])}
-                            className="cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        {steamResults.map((g) => (
-                          <button
-                            key={g.steam_app_id}
-                            type="button"
-                            onClick={() => selectSteamGame(g.steam_app_id)}
-                            className="w-full flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-[#FCFBF6] text-left cursor-pointer"
-                          >
+              <form onSubmit={handleSaveGame} className="flex flex-col flex-1 min-h-0">
+                {/* Scrollable Body */}
+                <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+                  {/* ---- INFO TAB ---- */}
+                  {gameModalTab === 'info' && (
+                    <div className="space-y-3.5 sm:space-y-4">
+                      {/* Compact Cover Row */}
+                      <div className="flex items-center gap-3 p-2.5 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
+                        <div className="w-14 h-18 sm:w-16 sm:h-20 rounded-lg border border-[#E5E7EB] bg-[#FCFBF6] overflow-hidden flex items-center justify-center shrink-0">
+                          {formData.customCoverUrl ? (
                             <img
-                              src={g.cover_image_url}
-                              alt={g.title}
-                              className="w-8 h-10 object-cover rounded"
+                              src={formData.customCoverUrl}
+                              alt="Cover preview"
+                              className="w-full h-full object-cover"
                             />
-                            <span className="text-xs font-bold text-gray-900 truncate">
-                              {g.title}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Visibility & Platform Switches */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, isAvailable: !formData.isAvailable })}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                        formData.isAvailable
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                          : 'bg-amber-50 border-amber-300 text-amber-800'
-                      }`}
-                    >
-                      {formData.isAvailable ? '● Live' : '○ Hidden'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, showInHero: !formData.showInHero })}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                        formData.showInHero
-                          ? 'bg-amber-100 border-amber-300 text-amber-900'
-                          : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280]'
-                      }`}
-                    >
-                      {formData.showInHero ? '★ Hero' : '☆ Hero'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, hasPS5: !formData.hasPS5 })}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                        formData.hasPS5
-                          ? 'bg-[#0B2D5B] border-[#0B2D5B] text-white'
-                          : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280]'
-                      }`}
-                    >
-                      PS5
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, hasPS4: !formData.hasPS4 })}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                        formData.hasPS4
-                          ? 'bg-gray-900 border-gray-900 text-white'
-                          : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280]'
-                      }`}
-                    >
-                      PS4
-                    </button>
-                  </div>
-
-                  {/* Rental Pricing (1M, optional 2M & 3M) */}
-                  <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-4 space-y-3">
-                    <div>
-                      <div className="text-[10px] font-semibold uppercase tracking-widest text-[#0B2D5B]">
-                        Rental Pricing (₹) — 1 Month, 2 Months &amp; 3 Months
-                      </div>
-                      <p className="text-[10px] text-[#6B7280] mt-0.5">
-                        Leave 2M or 3M blank to auto-calculate from the 1-month price (×2 / ×3).
-                      </p>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {(
-                        [
-                          formData.hasPS5 ? { label: 'PS5 Primary', f1: 'ps5Primary', f2: 'ps5Primary2m', f3: 'ps5Primary3m' } : null,
-                          formData.hasPS5 ? { label: 'PS5 Secondary', f1: 'ps5Secondary', f2: 'ps5Secondary2m', f3: 'ps5Secondary3m' } : null,
-                          formData.hasPS4 ? { label: 'PS4 Primary', f1: 'ps4Primary', f2: 'ps4Primary2m', f3: 'ps4Primary3m' } : null,
-                          formData.hasPS4 ? { label: 'PS4 Secondary', f1: 'ps4Secondary', f2: 'ps4Secondary2m', f3: 'ps4Secondary3m' } : null,
-                        ].filter(Boolean) as Array<{
-                          label: string;
-                          f1: keyof GameFormState;
-                          f2: keyof GameFormState;
-                          f3: keyof GameFormState;
-                        }>
-                      ).map((row) => (
-                        <div key={row.label} className="grid grid-cols-4 gap-2 items-end">
-                          <div className="text-[11px] font-bold text-gray-900 pb-2 truncate">
-                            {row.label}
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
-                              1 Mo (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData[row.f1] as string}
-                              onChange={(e) => setFormData({ ...formData, [row.f1]: e.target.value })}
-                              placeholder="1M"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
-                              2 Mos (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData[row.f2] as string}
-                              onChange={(e) => setFormData({ ...formData, [row.f2]: e.target.value })}
-                              placeholder="Auto"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
-                              3 Mos (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData[row.f3] as string}
-                              onChange={(e) => setFormData({ ...formData, [row.f3]: e.target.value })}
-                              placeholder="Auto"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
+                          ) : (
+                            <ImageIcon className="w-5 h-5 text-[#9CA3AF]" />
+                          )}
                         </div>
-                      ))}
-                    </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FCFBF6] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-gray-900 cursor-pointer">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>{isUploadingCover ? 'Uploading...' : 'Upload Cover'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              disabled={isUploadingCover}
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleCoverUpload(f);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          <p className="text-[10px] text-[#6B7280] truncate">
+                            Or edit Cover/Banner URLs in the <strong>Media</strong> tab.
+                          </p>
+                        </div>
+                      </div>
 
-                    <div className="pt-1 border-t border-[#E5E7EB]">
-                      <label className="block text-[10px] font-medium uppercase text-[#6B7280] mb-1">
-                        Store price (₹ — crossed-out reference price)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={formData.mrp}
-                        onChange={(e) => setFormData({ ...formData, mrp: e.target.value })}
-                        placeholder="e.g. 3999"
-                        className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Genre Selector (Multi-pick pills + Custom input) */}
-                  <div className="space-y-2">
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                      Genre (pick one or more, or type custom separated by commas)
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.genre}
-                      onChange={(e) => setFormData({ ...formData, genre: e.target.value })}
-                      placeholder="e.g. Action-Adventure, Open World"
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3.5 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {GAME_GENRES.map((g) => {
-                        const selected = parseGameGenres(formData.genre).some(
-                          (item) => item.toLowerCase() === g.toLowerCase()
-                        );
-                        return (
+                      {/* Title + Steam Auto-Fill */}
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                          Game Title *
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            required
+                            value={formData.title}
+                            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                            className="flex-1 bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                          />
                           <button
-                            key={g}
                             type="button"
-                            onClick={() => {
-                              const current = parseGameGenres(formData.genre);
-                              const next = selected
-                                ? current.filter((item) => item.toLowerCase() !== g.toLowerCase())
-                                : [...current, g];
-                              setFormData({ ...formData, genre: next.join(', ') });
-                            }}
-                            className={`px-2.5 py-1 rounded-lg border text-[10px] font-medium uppercase tracking-wider transition-colors cursor-pointer ${
-                              selected
-                                ? 'bg-[#0B2D5B] text-white border-[#0B2D5B]'
-                                : 'bg-[#FCFBF6] text-[#4B5563] border-[#E5E7EB] hover:border-[#0B2D5B]/50 hover:text-gray-900'
-                            }`}
+                            onClick={() => searchSteam(formData.title)}
+                            disabled={isSearchingSteam}
+                            className="px-3 py-2 rounded-xl bg-[#0B2D5B] hover:bg-[#0B2D5B]/90 text-white text-[10px] sm:text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50 shrink-0 inline-flex items-center gap-1"
+                            title="Auto-fill cover, screenshots & description from Steam"
                           >
-                            {g}
+                            <Search className="w-3.5 h-3.5" />
+                            <span>{isSearchingSteam ? '...' : 'Auto-fill'}</span>
                           </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                        </div>
+                        {steamResults.length > 0 && (
+                          <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-1.5 max-h-40 overflow-y-auto space-y-1 mt-1.5">
+                            <div className="flex justify-between items-center px-2 py-0.5 text-[10px] font-medium uppercase text-[#6B7280]">
+                              <span>Pick match</span>
+                              <button
+                                type="button"
+                                onClick={() => setSteamResults([])}
+                                className="cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            {steamResults.map((g) => (
+                              <button
+                                key={g.steam_app_id}
+                                type="button"
+                                onClick={() => selectSteamGame(g.steam_app_id)}
+                                className="w-full flex items-center gap-2 p-1.5 rounded-lg hover:bg-[#FCFBF6] text-left cursor-pointer"
+                              >
+                                <img
+                                  src={g.cover_image_url}
+                                  alt={g.title}
+                                  className="w-7 h-9 object-cover rounded"
+                                />
+                                <span className="text-xs font-semibold text-gray-900 truncate">
+                                  {g.title}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
 
-                  {/* Trailer URL */}
-                  <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280] mb-1">
-                      Trailer URL (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.trailer}
-                      onChange={(e) => setFormData({ ...formData, trailer: e.target.value })}
-                      placeholder="https://www.youtube.com/watch?v=..."
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                    />
-                  </div>
-
-                  {/* Description */}
-                  <div>
-                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280] mb-1">
-                      About This Game
-                    </label>
-                    <textarea
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      rows={4}
-                      placeholder="Short summary of the game (HTML supported)..."
-                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3.5 py-2.5 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                    />
-                  </div>
-
-                  {/* Screenshots */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
-                        Gallery Screenshots ({formData.screenshots.length})
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFormData({ ...formData, screenshots: [...formData.screenshots, ''] })
-                        }
-                        className="text-[11px] font-bold text-[#0B2D5B] hover:underline cursor-pointer"
-                      >
-                        + Add URL
-                      </button>
-                    </div>
-                    {formData.screenshots.map((url, idx) => (
-                      <div key={idx} className="flex gap-2">
-                        <input
-                          type="text"
-                          value={url}
-                          onChange={(e) => {
-                            const next = [...formData.screenshots];
-                            next[idx] = e.target.value;
-                            setFormData({ ...formData, screenshots: next });
-                          }}
-                          placeholder="https://..."
-                          className="flex-1 bg-[#F5F4EE] border border-[#E5E7EB] rounded-lg px-3 py-1.5 text-xs text-gray-900"
-                        />
+                      {/* Visibility & Platform Switches */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <button
                           type="button"
-                          onClick={() =>
-                            setFormData({
-                              ...formData,
-                              screenshots: formData.screenshots.filter((_, i) => i !== idx),
-                            })
-                          }
-                          className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                          onClick={() => setFormData({ ...formData, isAvailable: !formData.isAvailable })}
+                          className={`px-3 py-2 rounded-xl border text-[11px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                            formData.isAvailable
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                              : 'bg-amber-50 border-amber-300 text-amber-800'
+                          }`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {formData.isAvailable ? '● Live' : '○ Hidden'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, showInHero: !formData.showInHero })}
+                          className={`px-3 py-2 rounded-xl border text-[11px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                            formData.showInHero
+                              ? 'bg-amber-100 border-amber-300 text-amber-900'
+                              : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280]'
+                          }`}
+                        >
+                          {formData.showInHero ? '★ Hero' : '☆ Hero'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, hasPS5: !formData.hasPS5 })}
+                          className={`px-3 py-2 rounded-xl border text-[11px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                            formData.hasPS5
+                              ? 'bg-[#0B2D5B] border-[#0B2D5B] text-white'
+                              : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280]'
+                          }`}
+                        >
+                          PS5
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, hasPS4: !formData.hasPS4 })}
+                          className={`px-3 py-2 rounded-xl border text-[11px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
+                            formData.hasPS4
+                              ? 'bg-gray-900 border-gray-900 text-white'
+                              : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280]'
+                          }`}
+                        >
+                          PS4
                         </button>
                       </div>
-                    ))}
-                  </div>
 
-                  <div className="pt-3 border-t border-[#E5E7EB] flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowGameModal(false)}
-                      className="px-4 py-2.5 rounded-xl border border-[#E5E7EB] text-xs font-bold uppercase tracking-wider text-[#4B5563] hover:bg-[#E5E7EB] cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSavingGame}
-                      className="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
-                    >
-                      {isSavingGame ? 'Saving...' : editingTitle ? 'Save Changes' : 'Add Game'}
-                    </button>
-                  </div>
+                      {/* Genre Selector (Multi-pick pills + Saved Custom Genres) */}
+                      <div className="space-y-2 pt-1 border-t border-[#E5E7EB]">
+                        <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                          Genre
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.genre}
+                          onChange={(e) => setFormData({ ...formData, genre: e.target.value })}
+                          placeholder="e.g. Action-Adventure, Open World"
+                          className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={newCustomGenre}
+                            onChange={(e) => setNewCustomGenre(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddCustomGenre();
+                              }
+                            }}
+                            placeholder="New custom genre..."
+                            maxLength={40}
+                            className="flex-1 bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl px-3 py-1.5 text-xs text-gray-900 placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#0B2D5B]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleAddCustomGenre()}
+                            disabled={!newCustomGenre.trim()}
+                            className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#0B2D5B] hover:bg-[#0B2D5B]/90 text-white text-[10px] font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-40 shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Save</span>
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {allGenreOptions.map(({ label: g, isCustom }) => {
+                            const selected = parseGameGenres(formData.genre).some(
+                              (item) => item.toLowerCase() === g.toLowerCase()
+                            );
+                            const isDeletableCustom =
+                              isCustom &&
+                              customGenres.some((item) => item.toLowerCase() === g.toLowerCase());
+                            return (
+                              <span
+                                key={g}
+                                className={`inline-flex items-center rounded-lg border text-[9.5px] sm:text-[10px] font-medium uppercase tracking-wider transition-colors ${
+                                  selected
+                                    ? 'bg-[#0B2D5B] text-white border-[#0B2D5B]'
+                                    : isCustom
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400'
+                                    : 'bg-[#FCFBF6] text-[#4B5563] border-[#E5E7EB] hover:border-[#0B2D5B]/50 hover:text-gray-900'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const current = parseGameGenres(formData.genre);
+                                    const next = selected
+                                      ? current.filter((item) => item.toLowerCase() !== g.toLowerCase())
+                                      : [...current, g];
+                                    setFormData({ ...formData, genre: next.join(', ') });
+                                  }}
+                                  className="px-2 py-1 cursor-pointer"
+                                >
+                                  {g}
+                                </button>
+                                {isDeletableCustom && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveCustomGenre(g)}
+                                    title={`Delete saved custom genre "${g}"`}
+                                    className={`pr-1.5 pl-0.5 py-1 cursor-pointer ${
+                                      selected
+                                        ? 'text-white/75 hover:text-white'
+                                        : 'text-emerald-700/70 hover:text-red-600'
+                                    }`}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ---- PRICING TAB ---- */}
+                  {gameModalTab === 'pricing' && (
+                    <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-3.5 sm:p-4 space-y-3.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] font-semibold uppercase tracking-widest text-[#0B2D5B]">
+                            Rental Pricing (₹)
+                          </div>
+                          <p className="text-[10px] text-[#6B7280] mt-0.5">
+                            Leave 2M/3M blank to auto-calculate (×2 / ×3), or toggle them off.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[9px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                            Show:
+                          </span>
+                          <span className="px-2 py-1 rounded-lg text-[10px] font-semibold uppercase bg-[#0B2D5B] text-white border border-[#0B2D5B] opacity-85">
+                            1M
+                          </span>
+                          {([2, 3] as const).map((m) => {
+                            const enabled = formData.allowedMonths.includes(m);
+                            return (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => {
+                                  const next = enabled
+                                    ? formData.allowedMonths.filter((x) => x !== m)
+                                    : [...formData.allowedMonths, m].sort((a, b) => a - b);
+                                  setFormData({ ...formData, allowedMonths: next.includes(1) ? next : [1, ...next] });
+                                }}
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold uppercase border transition-colors cursor-pointer ${
+                                  enabled
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                    : 'bg-[#FCFBF6] text-[#9CA3AF] border-[#E5E7EB] line-through hover:text-gray-700'
+                                }`}
+                                title={enabled ? `Hide ${m} Months option` : `Show ${m} Months option`}
+                              >
+                                {enabled ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                                <span>{m}M</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        {(
+                          [
+                            formData.hasPS5 ? { label: 'PS5 Primary', f1: 'ps5Primary', f2: 'ps5Primary2m', f3: 'ps5Primary3m' } : null,
+                            formData.hasPS5 ? { label: 'PS5 Secondary', f1: 'ps5Secondary', f2: 'ps5Secondary2m', f3: 'ps5Secondary3m' } : null,
+                            formData.hasPS4 ? { label: 'PS4 Primary', f1: 'ps4Primary', f2: 'ps4Primary2m', f3: 'ps4Primary3m' } : null,
+                            formData.hasPS4 ? { label: 'PS4 Secondary', f1: 'ps4Secondary', f2: 'ps4Secondary2m', f3: 'ps4Secondary3m' } : null,
+                          ].filter(Boolean) as Array<{
+                            label: string;
+                            f1: keyof GameFormState;
+                            f2: keyof GameFormState;
+                            f3: keyof GameFormState;
+                          }>
+                        ).map((row) => {
+                          const show2m = formData.allowedMonths.includes(2);
+                          const show3m = formData.allowedMonths.includes(3);
+                          return (
+                            <div key={row.label} className="space-y-1">
+                              <div className="text-[11px] font-semibold text-gray-900">{row.label}</div>
+                              <div className="grid grid-cols-3 gap-2">
+                                <div>
+                                  <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
+                                    1 Mo (₹)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={formData[row.f1] as string}
+                                    onChange={(e) => setFormData({ ...formData, [row.f1]: e.target.value })}
+                                    placeholder="1M"
+                                    className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                                  />
+                                </div>
+                                <div className={show2m ? '' : 'opacity-45'}>
+                                  <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
+                                    2 Mos (₹)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    disabled={!show2m}
+                                    value={formData[row.f2] as string}
+                                    onChange={(e) => setFormData({ ...formData, [row.f2]: e.target.value })}
+                                    placeholder={show2m ? 'Auto' : 'Hidden'}
+                                    className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B] disabled:cursor-not-allowed"
+                                  />
+                                </div>
+                                <div className={show3m ? '' : 'opacity-45'}>
+                                  <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
+                                    3 Mos (₹)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    disabled={!show3m}
+                                    value={formData[row.f3] as string}
+                                    onChange={(e) => setFormData({ ...formData, [row.f3]: e.target.value })}
+                                    placeholder={show3m ? 'Auto' : 'Hidden'}
+                                    className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B] disabled:cursor-not-allowed"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {!formData.hasPS5 && !formData.hasPS4 && (
+                          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                            Enable PS5 or PS4 in the <strong>Info</strong> tab to set pricing.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-2 border-t border-[#E5E7EB]">
+                        <label className="block text-[10px] font-medium uppercase text-[#6B7280] mb-1">
+                          Store price (₹ — crossed-out reference price)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={formData.mrp}
+                          onChange={(e) => setFormData({ ...formData, mrp: e.target.value })}
+                          placeholder="e.g. 3999"
+                          className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ---- MEDIA TAB ---- */}
+                  {gameModalTab === 'media' && (
+                    <div className="space-y-3.5">
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                          Cover Image URL
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.customCoverUrl}
+                          onChange={(e) => setFormData({ ...formData, customCoverUrl: e.target.value })}
+                          placeholder="https://..."
+                          className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                          Wide Hero Banner URL
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.horizontalCoverUrl}
+                          onChange={(e) =>
+                            setFormData({ ...formData, horizontalCoverUrl: e.target.value })
+                          }
+                          placeholder="Optional horizontal image"
+                          className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                          Trailer URL (YouTube or MP4)
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.trailer}
+                          onChange={(e) => setFormData({ ...formData, trailer: e.target.value })}
+                          placeholder="https://www.youtube.com/watch?v=..."
+                          className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3 py-2 text-xs text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                        />
+                      </div>
+
+                      <div className="space-y-2 pt-2 border-t border-[#E5E7EB]">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                            Gallery Screenshots ({formData.screenshots.length})
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData({ ...formData, screenshots: [...formData.screenshots, ''] })
+                            }
+                            className="text-[11px] font-semibold text-[#0B2D5B] hover:underline cursor-pointer"
+                          >
+                            + Add URL
+                          </button>
+                        </div>
+                        {formData.screenshots.map((url, idx) => (
+                          <div key={idx} className="flex gap-2">
+                            <input
+                              type="text"
+                              value={url}
+                              onChange={(e) => {
+                                const next = [...formData.screenshots];
+                                next[idx] = e.target.value;
+                                setFormData({ ...formData, screenshots: next });
+                              }}
+                              placeholder="https://..."
+                              className="flex-1 bg-[#F5F4EE] border border-[#E5E7EB] rounded-lg px-3 py-1.5 text-xs text-gray-900"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormData({
+                                  ...formData,
+                                  screenshots: formData.screenshots.filter((_, i) => i !== idx),
+                                })
+                              }
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {formData.screenshots.length === 0 && (
+                          <p className="text-[11px] text-[#9CA3AF]">
+                            No custom screenshots yet. Use Steam Auto-fill on the Info tab or add URLs manually.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ---- ABOUT TAB ---- */}
+                  {gameModalTab === 'about' && (
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
+                        About This Game
+                      </label>
+                      <textarea
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        rows={8}
+                        placeholder="Short summary of the game (HTML supported)..."
+                        className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Sticky Footer Save Bar */}
+                <div className="bg-[#FCFBF6] border-t border-[#E5E7EB] px-4 py-3 sm:px-5 flex items-center justify-end gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowGameModal(false)}
+                    className="px-4 py-2 rounded-xl border border-[#E5E7EB] text-xs font-semibold text-[#4B5563] hover:bg-[#E5E7EB] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingGame}
+                    className="px-5 py-2 rounded-xl bg-[#0B2D5B] hover:bg-[#0B2D5B]/90 text-white text-xs font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingGame ? 'Saving...' : editingTitle ? 'Save Game' : 'Add Game'}
+                  </button>
                 </div>
               </form>
             </motion.div>
@@ -2648,6 +2889,53 @@ export default function AdminDashboard() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ================= MOBILE BOTTOM NAVIGATION BAR (< md) ================= */}
+      <nav
+        aria-label="Admin navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FCFBF6]/98 backdrop-blur-lg border-t border-[#E5E7EB] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="grid grid-cols-5 gap-0.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors cursor-pointer ${
+                  active ? 'text-[#0B2D5B]' : 'text-[#6B7280]'
+                }`}
+              >
+                <div className="relative">
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
+                  {item.badge !== undefined && (
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-semibold flex items-center justify-center leading-none border border-[#FCFBF6] ${
+                        active
+                          ? 'bg-[#0B2D5B] text-white'
+                          : 'bg-emerald-600 text-white'
+                      }`}
+                    >
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[9.5px] leading-tight truncate max-w-full ${active ? 'font-semibold' : 'font-medium'}`}>
+                  {item.shortLabel}
+                </span>
+                {active && (
+                  <span className="absolute -top-1.5 w-6 h-0.5 rounded-full bg-[#0B2D5B]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

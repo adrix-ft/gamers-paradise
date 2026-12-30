@@ -334,7 +334,7 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
       </div>
 
       {/* Mobile / Tablet Tier Switcher (Prevents stacking 2 tall cards vertically) */}
-      <div className="xl:hidden grid grid-cols-2 gap-1.5 p-1 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm max-w-md mx-auto">
+      <div className="xl:hidden grid grid-cols-2 gap-1 p-1 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm max-w-md mx-auto">
         {tiers.map((t) => {
           const active = activeMobileTier === t.id;
           return (
@@ -342,7 +342,7 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
               key={t.id}
               type="button"
               onClick={() => setActiveMobileTier(t.id as 'extra' | 'deluxe')}
-              className={`py-2.5 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`py-2 px-2.5 sm:py-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 active ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563] hover:text-gray-900'
               }`}
             >
@@ -394,12 +394,12 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
             >
               <div className="space-y-4 sm:space-y-5">
                 {/* Official PlayStation Plus Styled Header Banner */}
-                <div className={`rounded-xl sm:rounded-2xl px-5 py-4 sm:px-6 sm:py-5 flex items-start justify-between gap-3 ${tier.bannerClass}`}>
+                <div className={`rounded-xl sm:rounded-2xl px-4 py-3 sm:px-6 sm:py-5 flex items-start justify-between gap-2.5 sm:gap-3 ${tier.bannerClass}`}>
                   <div>
-                    <h2 className={`text-xl sm:text-2xl font-bold uppercase tracking-wide leading-tight ${tier.titleClass}`}>
+                    <h2 className={`text-lg sm:text-2xl font-bold uppercase tracking-wide leading-tight ${tier.titleClass}`}>
                       {tier.shortName}
                     </h2>
-                    <p className={`text-xs sm:text-[13px] font-medium mt-1 ${tier.subtitleClass}`}>
+                    <p className={`text-[11px] sm:text-[13px] font-medium mt-0.5 sm:mt-1 ${tier.subtitleClass}`}>
                       {tier.subtitle}
                     </p>
                   </div>
@@ -433,7 +433,7 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
                   {tier.benefits.map((item) => (
                     <div
                       key={item.label}
-                      className="flex items-center justify-between gap-3 py-2 sm:py-2.5"
+                      className="flex items-center justify-between gap-2.5 sm:gap-3 py-1.5 sm:py-2.5"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-6 h-6 flex items-center justify-center shrink-0">

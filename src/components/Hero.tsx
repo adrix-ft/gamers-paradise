@@ -142,7 +142,7 @@ export default function Hero() {
         </div>
 
         {/* Right: Game Details */}
-        <div className="w-full lg:w-1/3 p-3.5 sm:p-6 lg:p-8 flex flex-col justify-between relative bg-[#FCFBF6] overflow-hidden">
+        <div className="w-full lg:w-1/3 p-3 sm:p-6 lg:p-8 flex flex-col justify-between relative bg-[#FCFBF6] overflow-hidden">
           <AnimatePresence mode="popLayout">
             <motion.div
               key={activeGame.title}
@@ -156,7 +156,7 @@ export default function Hero() {
                 <div className="hidden sm:inline-block px-3 py-1 mb-3 rounded-full bg-[#E5E7EB]/60 border border-[#D1D5DB]/40 text-[#1F2937] text-[10px] font-medium tracking-widest uppercase self-start shadow-sm shrink-0">
                   {activeGame.onSale ? 'Trending Now' : 'Featured'}
                 </div>
-                <h2 className="text-base sm:text-2xl font-bold text-gray-900 uppercase tracking-wide sm:tracking-wider mb-1 sm:drop-shadow-md line-clamp-1">
+                <h2 className="text-[15px] sm:text-2xl font-bold text-gray-900 uppercase tracking-wide sm:tracking-wider mb-1 sm:drop-shadow-md line-clamp-1">
                   {activeGame.title}
                 </h2>
                 <p className="hidden sm:block text-[#4B5563] text-[10px] font-semibold tracking-widest uppercase mb-2 shrink-0">
@@ -184,7 +184,7 @@ export default function Hero() {
                         </span>
                       )}
                       <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
-                        <span className="text-lg sm:text-3xl font-bold text-gray-900">
+                        <span className="text-base sm:text-3xl font-bold text-gray-900">
                           {formatRupeeAmount(displayPrice)}
                         </span>
                         <span className="text-[10px] sm:text-sm font-semibold text-[#6B7280]">
@@ -198,7 +198,7 @@ export default function Hero() {
                 <div className="flex gap-2 flex-1 sm:flex-none max-w-[170px] sm:max-w-none">
                   <button
                     onClick={() => setSelectedCategory('Game: ' + activeGame.title)}
-                    className="flex-1 py-2.5 sm:py-3.5 px-3 rounded-xl bg-gray-900 hover:bg-[#0B2D5B] border border-transparent text-white font-bold transition-all shadow-md sm:shadow-[0_8px_20px_rgba(0,0,0,0.15)] flex items-center justify-center gap-2 uppercase tracking-wider text-[11px] sm:text-sm cursor-pointer group hover:-translate-y-0.5"
+                    className="flex-1 py-2 sm:py-3.5 px-2.5 sm:px-3 rounded-xl bg-gray-900 hover:bg-[#0B2D5B] border border-transparent text-white font-bold transition-all shadow-md sm:shadow-[0_8px_20px_rgba(0,0,0,0.15)] flex items-center justify-center gap-1.5 sm:gap-2 uppercase tracking-wider text-[10px] sm:text-sm cursor-pointer group hover:-translate-y-0.5"
                   >
                     <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white group-hover:scale-110 transition-transform" />
                     <span>Rent Now</span>

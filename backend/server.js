@@ -312,14 +312,22 @@ function pickProductDbFields(body) {
   return clean;
 }
 
+function sanitizeAllowedMonths(val) {
+  if (!Array.isArray(val)) return undefined;
+  const cleaned = [1, 2, 3].filter((m) => val.includes(m));
+  if (!cleaned.includes(1)) cleaned.unshift(1);
+  return cleaned;
+}
+
 app.post('/api/products', async (req, res) => {
   try {
-    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice, genre } = req.body;
+    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice, genre, allowedMonths } = req.body;
     const dbGame = pickProductDbFields(req.body);
     const { data, error } = await supabase.from('products').insert([dbGame]).select();
     if (error) throw error;
     
     const inserted = data[0];
+    const cleanMonths = sanitizeAllowedMonths(allowedMonths);
     const extraData = await getSetting('gameExtraData', {}, gameExtraPath, true);
     const nextExtra = {
       ...(extraData[inserted.title] || {}),
@@ -329,6 +337,7 @@ app.post('/api/products', async (req, res) => {
       ...(isAvailable !== undefined ? { isAvailable } : { isAvailable: true }),
       ...(officialStorePrice !== undefined ? { officialStorePrice } : {}),
       ...(genre !== undefined ? { genre } : {}),
+      ...(cleanMonths !== undefined ? { allowedMonths: cleanMonths } : {}),
     };
     extraData[inserted.title] = nextExtra;
     await setSetting('gameExtraData', extraData, gameExtraPath);
@@ -343,7 +352,7 @@ app.post('/api/products', async (req, res) => {
 app.put('/api/products/:title', async (req, res) => {
   try {
     const title = decodeURIComponent(req.params.title);
-    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice, genre } = req.body;
+    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice, genre, allowedMonths } = req.body;
     const dbGame = pickProductDbFields(req.body);
     const { data, error } = await supabase
       .from('products')
@@ -356,6 +365,7 @@ app.put('/api/products/:title', async (req, res) => {
     }
     
     const updated = data[0];
+    const cleanMonths = sanitizeAllowedMonths(allowedMonths);
     const extraData = await getSetting('gameExtraData', {}, gameExtraPath, true);
     const prevExtra = extraData[title] || {};
     const nextExtra = {
@@ -366,6 +376,7 @@ app.put('/api/products/:title', async (req, res) => {
       ...(isAvailable !== undefined ? { isAvailable } : {}),
       ...(officialStorePrice !== undefined ? { officialStorePrice } : {}),
       ...(genre !== undefined ? { genre } : {}),
+      ...(cleanMonths !== undefined ? { allowedMonths: cleanMonths } : {}),
     };
     extraData[updated.title] = nextExtra;
     
@@ -930,6 +941,44 @@ app.put('/api/settings/global-tag-colors', async (req, res) => {
     res.json({success:true, data: req.body});
   } catch(e) {
     res.status(500).json({error:e.message});
+  }
+});
+
+// ==================== CUSTOM GENRES ENDPOINTS ====================
+const customGenresPath = path.join(process.cwd(), 'customGenres.json');
+
+function sanitizeGenreList(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    const g = String(raw || '').trim().slice(0, 40);
+    if (!g) continue;
+    const key = g.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(g);
+    }
+  }
+  return out;
+}
+
+app.get('/api/settings/genres', async (req, res) => {
+  try {
+    const genres = await getSetting('customGenres', [], customGenresPath);
+    res.json(sanitizeGenreList(genres));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/settings/genres', async (req, res) => {
+  try {
+    const cleaned = sanitizeGenreList(req.body?.genres ?? req.body);
+    await setSetting('customGenres', cleaned, customGenresPath);
+    res.json({ success: true, data: cleaned });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

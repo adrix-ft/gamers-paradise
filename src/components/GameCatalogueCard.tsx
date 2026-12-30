@@ -55,35 +55,35 @@ export default function GameCatalogueCard({
         )}
       </div>
 
-      <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between bg-[#FCFBF6]">
+      <div className="p-2 sm:p-3.5 flex flex-col flex-1 justify-between bg-[#FCFBF6]">
         <div>
-          <h3 className="text-[11px] sm:text-[13px] font-medium text-[#1F2937] group-hover:text-[#0B2D5B] line-clamp-1 uppercase tracking-tight transition-colors">
+          <h3 className="text-[10.5px] sm:text-[13px] font-medium text-[#1F2937] group-hover:text-[#0B2D5B] line-clamp-1 uppercase tracking-tight transition-colors">
             {game.title}
           </h3>
-          <p className="text-[9px] sm:text-[10px] text-[#6B7280] font-semibold tracking-wider uppercase mt-0.5 truncate">
+          <p className="text-[8.5px] sm:text-[10px] text-[#6B7280] font-semibold tracking-wider uppercase mt-0.5 truncate">
             {game.genre || 'PlayStation Edition'}
           </p>
         </div>
 
-        <div className="mt-2 sm:mt-2.5 pt-2 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-1.5">
+        <div className="mt-1.5 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-1.5">
           <div className="flex flex-col leading-tight min-w-0">
             {showCrossedOfferPrice && offerPricing ? (
-              <span className="text-[9px] sm:text-[10px] font-normal text-gray-400 line-through">
+              <span className="text-[8.5px] sm:text-[10px] font-normal text-gray-400 line-through">
                 {formatRupeeAmount(offerPricing.crossedOutPrice)}
               </span>
             ) : (
               game.onSale &&
               game.originalPrice && (
-                <span className="text-[9px] sm:text-[10px] font-normal text-gray-400 line-through">
+                <span className="text-[8.5px] sm:text-[10px] font-normal text-gray-400 line-through">
                   {formatRupeeAmount(game.originalPrice)}
                 </span>
               )
             )}
             <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
-              <span className="text-xs sm:text-[15px] font-semibold text-gray-900">
+              <span className="text-[11px] sm:text-[15px] font-semibold text-gray-900">
                 {formatRupeeAmount(displayPrice)}
               </span>
-              <span className="text-[9px] sm:text-[11px] font-semibold text-[#6B7280]">
+              <span className="text-[8.5px] sm:text-[11px] font-semibold text-[#6B7280]">
                 /month
               </span>
             </span>

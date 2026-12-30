@@ -127,16 +127,16 @@ export default function HomeSections() {
   const isCompactAzMobile = selectedLetter === 'ALL';
 
   return (
-    <div className="space-y-10 sm:space-y-14 md:space-y-16">
+    <div className="space-y-7 sm:space-y-14 md:space-y-16">
       {/* 1. BROWSE CATALOGUE A-Z SECTION */}
-      <section className="space-y-4 sm:space-y-6">
+      <section className="space-y-3 sm:space-y-6">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-1 sm:w-1.5 h-5 sm:h-7 bg-[#0B2D5B] rounded-full shrink-0" />
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-1 sm:w-1.5 h-4.5 sm:h-7 bg-[#0B2D5B] rounded-full shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B2D5B] shrink-0" />
-                <h2 className="text-sm sm:text-xl font-bold tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                <Gamepad2 className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#0B2D5B] shrink-0" />
+                <h2 className="text-[13px] sm:text-xl font-bold tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
                   Browse Games A–Z
                 </h2>
                 <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[10px] font-semibold text-[#4B5563] shrink-0">
@@ -160,7 +160,7 @@ export default function HomeSections() {
         </div>
 
         {/* Sleek Unified A-Z Control Card */}
-        <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-3 sm:p-5 shadow-xs space-y-3">
+        <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-2.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             {/* Search */}
             <div className="relative flex-1 sm:max-w-xs">

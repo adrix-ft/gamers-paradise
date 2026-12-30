@@ -140,10 +140,10 @@ export default function ShopGames() {
   return (
     <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24 py-4 sm:py-8 md:py-10 space-y-4 sm:space-y-6">
       {/* Compact Header & Live Sheet Link */}
-      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 shadow-sm flex items-center justify-between gap-3">
+      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-3 sm:p-7 shadow-sm flex items-center justify-between gap-2.5 sm:gap-3">
         <div className="space-y-1 min-w-0">
-          <h1 className="text-lg sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-wide sm:tracking-wider flex items-center gap-2 sm:gap-3">
-            <Gamepad2 className="w-5 h-5 sm:w-7 sm:h-7 text-[#0B2D5B] shrink-0" />
+          <h1 className="text-base sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-wide sm:tracking-wider flex items-center gap-1.5 sm:gap-3">
+            <Gamepad2 className="w-4 h-4 sm:w-7 sm:h-7 text-[#0B2D5B] shrink-0" />
             <span className="truncate">Shop Games</span>
           </h1>
           <p className="hidden sm:block text-xs sm:text-sm text-[#4B5563] max-w-2xl">
@@ -155,7 +155,7 @@ export default function ShopGames() {
           href={LIVE_SHEET_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-5 sm:py-3 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-sm sm:shadow-md shrink-0"
+          className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-5 sm:py-3 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-sm sm:shadow-md shrink-0"
         >
           <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
           <span className="sm:hidden">Live Stock</span>
@@ -165,7 +165,7 @@ export default function ShopGames() {
       </div>
 
       {/* Filters, Sorting & A-Z Index Bar */}
-      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-3 sm:p-5 shadow-sm space-y-3 sm:space-y-4">
+      <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-2.5 sm:p-5 shadow-sm space-y-2.5 sm:space-y-4">
         <div className="flex flex-col md:flex-row gap-2.5 sm:gap-4 items-stretch md:items-center justify-between">
           <div className="flex items-center gap-2 flex-1">
             <div className="relative flex-1 md:max-w-md">

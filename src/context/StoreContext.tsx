@@ -41,6 +41,7 @@ export type Game = {
   isRentable?: boolean;
   rentPrice?: string;
   rentPeriod?: string;
+  allowedMonths?: number[];
   variants?: GameVariant[];
   screenshots?: string[];
   sysReqMinimum?: string;
@@ -151,6 +152,8 @@ type StoreContextType = {
   setConfirmReq: (req: ConfirmRequest | null) => void;
   globalTagColors: Record<string, string>;
   updateGlobalTagColors: (colors: Record<string, string>) => void;
+  customGenres: string[];
+  saveCustomGenres: (genres: string[]) => Promise<void>;
   sheetGames: SheetGameAvailability[];
   sheetGamesByKey: Record<string, SheetGameAvailability>;
   psPlusData: PsPlusSheetData;
@@ -339,6 +342,62 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       });
     } catch (err) {
       console.error('Failed to update global tag colors:', err);
+    }
+  };
+
+  const [customGenres, setCustomGenres] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('amin_custom_genres');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+
+  useEffect(() => {
+    const fetchCustomGenres = async () => {
+      try {
+        const response = await apiFetch('/api/settings/genres');
+        if (response.ok) {
+          const data = await response.json();
+          if (Array.isArray(data)) {
+            setCustomGenres(data);
+            safeSetLocalStorage('amin_custom_genres', JSON.stringify(data));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch custom genres:', err);
+      }
+    };
+    fetchCustomGenres();
+  }, []);
+
+  const saveCustomGenres = async (nextGenres: string[]) => {
+    const seen = new Set<string>();
+    const cleaned = nextGenres
+      .map((g) => g.trim())
+      .filter((g) => {
+        if (!g) return false;
+        const key = g.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    setCustomGenres(cleaned);
+    safeSetLocalStorage('amin_custom_genres', JSON.stringify(cleaned));
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/settings/genres`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ genres: cleaned }),
+      });
+      if (!res.ok) {
+        showToast('Saved locally — restart backend to sync custom genres', 'info');
+      }
+    } catch {
+      showToast('Could not sync custom genres to server', 'error');
     }
   };
 
@@ -778,6 +837,7 @@ export const StoreProvider = ({ children }: { children: React.ReactNode }) => {
       catalog, heroOrder, setHeroOrder, updateGame, addGame, removeGame, reorderCatalog, resetCatalog,
       toasts, showToast, removeToast, confirmReq, setConfirmReq,
       globalTagColors, updateGlobalTagColors,
+      customGenres, saveCustomGenres,
       sheetGames, sheetGamesByKey, psPlusData, updatePsPlusData, sheetLoaded, sheetRefreshing, sheetLastUpdated, refreshSheetAvailability,
       mergedShopGames, shopOffersOnly, setShopOffersOnly
     }

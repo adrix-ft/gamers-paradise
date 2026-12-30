@@ -155,6 +155,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   const hasPS5 = consolePricing.PS5.primary > 0 || consolePricing.PS5.secondary > 0;
   const hasPS4 = consolePricing.PS4.primary > 0 || consolePricing.PS4.secondary > 0;
 
+  const allowedMonths = useMemo<Array<1 | 2 | 3>>(() => {
+    const raw = game?.allowedMonths;
+    if (!Array.isArray(raw) || raw.length === 0) return [1, 2, 3];
+    const valid = ([1, 2, 3] as const).filter((m) => raw.includes(m));
+    return valid.length > 0 ? [...valid] : [1];
+  }, [game?.allowedMonths]);
+
   const [selectedConsole, setSelectedConsole] = useState<'PS5' | 'PS4'>(hasPS5 ? 'PS5' : 'PS4');
   const [rentAccessType, setRentAccessType] = useState<'primary' | 'secondary'>('primary');
   const [rentMonths, setRentMonths] = useState<1 | 2 | 3>(1);
@@ -162,7 +169,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   const [infoVariant, setInfoVariant] = useState<'primary' | 'secondary' | null>(null);
   const [isAboutExpanded, setIsAboutExpanded] = useState(false);
   const [inlineTrailerActive, setInlineTrailerActive] = useState(false);
-  const [mobileSectionTab, setMobileSectionTab] = useState<'about' | 'gallery' | 'similar'>('about');
+  const [mobileSectionTab, setMobileSectionTab] = useState<'about' | 'gallery'>('about');
 
   const [steamScreenshots, setSteamScreenshots] = useState<Array<{ thumb: string; full: string }>>([]);
   const [steamSummary, setSteamSummary] = useState<string>('');
@@ -185,7 +192,10 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     } else if (rentAccessType === 'secondary' && prices.secondary <= 0 && prices.primary > 0) {
       setRentAccessType('primary');
     }
-  }, [consolePricing, hasPS5, hasPS4, selectedConsole, rentAccessType]);
+    if (!allowedMonths.includes(rentMonths)) {
+      setRentMonths(allowedMonths[0]);
+    }
+  }, [consolePricing, hasPS5, hasPS4, selectedConsole, rentAccessType, allowedMonths, rentMonths]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -660,14 +670,14 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
               </div>
             )}
 
-            {/* 2. Duration Selection (1 Month, 2 Months, 3 Months Rent) */}
-            {gameIsAvailable && activeMonthlyPrice > 0 && (
+            {/* 2. Duration Selection (1 Month, optional 2 Months, 3 Months Rent) */}
+            {gameIsAvailable && activeMonthlyPrice > 0 && allowedMonths.length > 1 && (
               <div className="space-y-1.5 sm:space-y-2.5">
                 <h3 className="text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-widest">
                   Rent Duration
                 </h3>
-                <div className="grid grid-cols-3 gap-2">
-                  {([1, 2, 3] as const).map((months) => {
+                <div className={`grid ${allowedMonths.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
+                  {allowedMonths.map((months) => {
                     const priceForMonths = getPriceForMonths(months);
                     const active = rentMonths === months;
                     return (
@@ -786,11 +796,11 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
         {/* Left/Bottom Column: Mobile App Tabs + Desktop Full View */}
         <div className="order-2 lg:order-1 lg:col-span-2 space-y-4 sm:space-y-8">
           {/* Mobile Section Switcher Tabs */}
-          <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm">
+          <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-sm">
             <button
               type="button"
               onClick={() => setMobileSectionTab('about')}
-              className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 mobileSectionTab === 'about' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
               }`}
             >
@@ -799,20 +809,11 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             <button
               type="button"
               onClick={() => setMobileSectionTab('gallery')}
-              className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 mobileSectionTab === 'gallery' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
               }`}
             >
-              Photos {displayScreenshots.length > 0 ? `(${displayScreenshots.length})` : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileSectionTab('similar')}
-              className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
-                mobileSectionTab === 'similar' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
-              }`}
-            >
-              Similar
+              Gallery {displayScreenshots.length > 0 ? `(${displayScreenshots.length})` : ''}
             </button>
           </div>
 
@@ -1007,12 +1008,12 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
         </div>
       </div>
 
-      {/* More Games Like This (Shown under Similar tab on mobile, always on desktop) */}
+      {/* More Games Like This (Always visible below on mobile & desktop) */}
       {similarGames.length > 0 && (
-        <section className={`${mobileSectionTab === 'similar' ? 'block' : 'hidden lg:block'} px-3 sm:px-6 lg:px-12 xl:px-16 mt-5 lg:mt-14`}>
-          <div className="hidden lg:flex items-center gap-3 mb-6">
+        <section className="px-3 sm:px-6 lg:px-12 xl:px-16 mt-6 lg:mt-14">
+          <div className="flex items-center gap-2.5 sm:gap-3 mb-3.5 sm:mb-6">
             <div className="w-1.5 h-4 bg-[#D1D5DB] rounded-full" />
-            <h2 className="text-lg font-bold tracking-widest text-[#1F2937] uppercase">
+            <h2 className="text-sm sm:text-lg font-bold tracking-widest text-[#1F2937] uppercase">
               More Games Like This
             </h2>
           </div>

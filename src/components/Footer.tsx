@@ -19,10 +19,10 @@ export default function Footer() {
   };
 
   return (
-    <footer className="mt-8 sm:mt-16 border-t border-[#E5E7EB]/80 bg-[#F5F4EE] pt-6 sm:pt-10 pb-5 sm:pb-8 relative text-[#4B5563]">
+    <footer className="mt-6 sm:mt-16 border-t border-[#E5E7EB]/80 bg-[#F5F4EE] pt-5 sm:pt-10 pb-4 sm:pb-8 relative text-[#4B5563]">
       <div className="w-full mx-auto px-3 sm:px-6 lg:px-12 xl:px-24">
         {/* Compact Grid Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8 pb-5 sm:pb-8 border-b border-[#E5E7EB]/40 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-8 pb-4 sm:pb-8 border-b border-[#E5E7EB]/40 items-start">
           {/* Brand & Info (Cols 1-5) */}
           <div className="md:col-span-5 flex flex-col space-y-2 sm:space-y-3">
             <div>
