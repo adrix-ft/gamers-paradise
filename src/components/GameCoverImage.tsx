@@ -113,14 +113,8 @@ export default function GameCoverImage({
 
   if (failed) {
     return (
-      <div className="w-full h-full cover-pixel-loader flex flex-col items-center justify-center p-3 text-center gap-2">
-        <div className="grid grid-cols-2 gap-1">
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/30" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/15" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/15" />
-          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/30" />
-        </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#4B5563] line-clamp-2">
+      <div className="w-full h-full bg-[#E9E6DC] flex items-center justify-center p-3 text-center">
+        <span className="text-[10px] font-medium uppercase tracking-wider text-[#6B7280] line-clamp-2">
           {title}
         </span>
       </div>
@@ -128,20 +122,7 @@ export default function GameCoverImage({
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
-      {!loaded && (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 cover-pixel-loader flex items-center justify-center"
-        >
-          <div className="grid grid-cols-2 gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-1" />
-            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-2" />
-            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-4" />
-            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-3" />
-          </div>
-        </div>
-      )}
+    <div className="relative w-full h-full overflow-hidden bg-[#E9E6DC]">
       <img
         src={src}
         alt={alt || title}
@@ -150,7 +131,7 @@ export default function GameCoverImage({
         fetchPriority={priority ? 'high' : 'auto'}
         onLoad={() => setLoaded(true)}
         onError={handleError}
-        className={`${className} transition-opacity duration-300 ${
+        className={`${className} transition-opacity duration-200 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
       />

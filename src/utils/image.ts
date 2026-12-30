@@ -10,24 +10,7 @@ export const LIVE_SHEET_CSV_URL =
 
 export const FALLBACK_COVER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800">
-    <defs>
-      <pattern id="px" width="24" height="24" patternUnits="userSpaceOnUse">
-        <rect width="24" height="24" fill="#EFECE3"/>
-        <rect x="2" y="2" width="18" height="18" rx="3" fill="#E6E1D5"/>
-      </pattern>
-    </defs>
-    <rect width="600" height="800" fill="url(#px)"/>
-    <g fill="#0B2D5B" opacity="0.22">
-      <rect x="252" y="352" width="28" height="28" rx="4"/>
-      <rect x="286" y="352" width="28" height="28" rx="4"/>
-      <rect x="320" y="352" width="28" height="28" rx="4"/>
-      <rect x="252" y="386" width="28" height="28" rx="4"/>
-      <rect x="286" y="386" width="28" height="28" rx="4"/>
-      <rect x="320" y="386" width="28" height="28" rx="4"/>
-      <rect x="252" y="420" width="28" height="28" rx="4"/>
-      <rect x="286" y="420" width="28" height="28" rx="4"/>
-      <rect x="320" y="420" width="28" height="28" rx="4"/>
-    </g>
+    <rect width="600" height="800" fill="#E9E6DC"/>
   </svg>`
 )}`;
 
