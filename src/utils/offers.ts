@@ -11,6 +11,18 @@ export function getDbGamePriceNum(game: Game): number {
   return parseInt(getDbGamePriceStr(game).replace(/[^0-9]/g, ''), 10) || 0;
 }
 
+export function formatRupeeAmount(val?: string | number): string {
+  const num =
+    typeof val === 'number'
+      ? Math.round(val)
+      : parseInt(String(val || '').replace(/[^0-9]/g, ''), 10) || 0;
+  return `₹${num.toLocaleString('en-IN')}`;
+}
+
+export function formatMonthlyPrice(val?: string | number): string {
+  return `${formatRupeeAmount(val)}/month`;
+}
+
 function hashTitle(title: string): number {
   let h = 2166136261;
   for (let i = 0; i < title.length; i++) {

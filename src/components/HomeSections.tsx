@@ -17,6 +17,7 @@ import {
   groupGamesByFirstLetter,
   sortGamesList,
 } from '../utils/catalogue';
+import { gameMatchesGenre, getAvailableGenresFromGames } from '../utils/genres';
 import AlphabetJumpBar from './AlphabetJumpBar';
 import GameCatalogueCard from './GameCatalogueCard';
 
@@ -45,20 +46,24 @@ export default function HomeSections() {
   // Homepage A–Z Catalogue Directory State
   const [azSearch, setAzSearch] = useState('');
   const [azPlatform, setAzPlatform] = useState<HomePlatform>('all');
+  const [azGenre, setAzGenre] = useState<string>('all');
   const [azOrder, setAzOrder] = useState<'az' | 'za'>('az');
   const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
   const [showAllLetterGroups, setShowAllLetterGroups] = useState(false);
+
+  const availableGenres = useMemo(() => getAvailableGenresFromGames(dbGames), [dbGames]);
 
   const azBaseFiltered = useMemo(() => {
     const q = azSearch.trim().toLowerCase();
     return dbGames.filter((game) => {
       if (q && !game.title.toLowerCase().includes(q)) return false;
+      if (!gameMatchesGenre(game, azGenre)) return false;
       const cats = (game.categories || []).map((c) => c.toUpperCase());
       if (azPlatform === 'ps5' && !cats.includes('PS5')) return false;
       if (azPlatform === 'ps4_ps5' && !cats.includes('PS4')) return false;
       return true;
     });
-  }, [dbGames, azSearch, azPlatform]);
+  }, [dbGames, azSearch, azPlatform, azGenre]);
 
   const availableLetters = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -169,8 +174,8 @@ export default function HomeSections() {
               />
             </div>
 
-            {/* Platform Pills + A-Z / Z-A Toggle */}
-            <div className="flex items-center justify-between sm:justify-end gap-2">
+            {/* Platform Pills + Genre + A-Z / Z-A Toggle */}
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
               <div className="flex items-center gap-1 bg-[#F5F4EE] p-1 rounded-xl border border-[#E5E7EB]">
                 {[
                   { id: 'all', label: 'All' },
@@ -191,6 +196,22 @@ export default function HomeSections() {
                   </button>
                 ))}
               </div>
+
+              {availableGenres.length > 0 && (
+                <select
+                  value={azGenre}
+                  onChange={(e) => setAzGenre(e.target.value)}
+                  aria-label="Filter by genre"
+                  className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-900 focus:outline-none focus:border-[#0B2D5B] cursor-pointer"
+                >
+                  <option value="all">All Genres</option>
+                  {availableGenres.map((genre) => (
+                    <option key={genre} value={genre}>
+                      {genre}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               <button
                 type="button"
@@ -227,6 +248,7 @@ export default function HomeSections() {
               onClick={() => {
                 setAzSearch('');
                 setAzPlatform('all');
+                setAzGenre('all');
                 setSelectedLetter('ALL');
               }}
               className="text-xs font-bold text-[#0B2D5B] underline cursor-pointer"

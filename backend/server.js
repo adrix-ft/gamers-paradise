@@ -314,7 +314,7 @@ function pickProductDbFields(body) {
 
 app.post('/api/products', async (req, res) => {
   try {
-    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice } = req.body;
+    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice, genre } = req.body;
     const dbGame = pickProductDbFields(req.body);
     const { data, error } = await supabase.from('products').insert([dbGame]).select();
     if (error) throw error;
@@ -328,6 +328,7 @@ app.post('/api/products', async (req, res) => {
       ...(releaseDate !== undefined ? { releaseDate } : {}),
       ...(isAvailable !== undefined ? { isAvailable } : { isAvailable: true }),
       ...(officialStorePrice !== undefined ? { officialStorePrice } : {}),
+      ...(genre !== undefined ? { genre } : {}),
     };
     extraData[inserted.title] = nextExtra;
     await setSetting('gameExtraData', extraData, gameExtraPath);
@@ -342,7 +343,7 @@ app.post('/api/products', async (req, res) => {
 app.put('/api/products/:title', async (req, res) => {
   try {
     const title = decodeURIComponent(req.params.title);
-    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice } = req.body;
+    const { customTags, tagColors, releaseDate, isAvailable, officialStorePrice, genre } = req.body;
     const dbGame = pickProductDbFields(req.body);
     const { data, error } = await supabase
       .from('products')
@@ -364,6 +365,7 @@ app.put('/api/products/:title', async (req, res) => {
       ...(releaseDate !== undefined ? { releaseDate } : {}),
       ...(isAvailable !== undefined ? { isAvailable } : {}),
       ...(officialStorePrice !== undefined ? { officialStorePrice } : {}),
+      ...(genre !== undefined ? { genre } : {}),
     };
     extraData[updated.title] = nextExtra;
     

@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { useStore, Game, matchesPlatform, isGameAvailable } from '../context/StoreContext';
+import { formatRupeeAmount } from '../utils/offers';
 import { motion, AnimatePresence } from 'motion/react';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -165,8 +166,9 @@ export default function Navbar() {
                 <h4 className="text-xs sm:text-sm font-bold text-[#1F2937] group-hover/item:text-gray-900 truncate uppercase">
                   {game.title}
                 </h4>
-                <p className="text-xs font-black text-[#0B2D5B] mt-1">
-                  {game.rentPrice || game.price}
+                <p className="text-xs font-black text-[#0B2D5B] mt-1 whitespace-nowrap">
+                  {formatRupeeAmount(game.rentPrice || game.price)}
+                  <span className="text-[10px] font-semibold text-[#6B7280]">/month</span>
                 </p>
               </div>
 

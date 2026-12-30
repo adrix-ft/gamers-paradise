@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { Game } from '../context/StoreContext';
-import { getDbGamePriceStr, getOfferPricing } from '../utils/offers';
+import { formatRupeeAmount, getDbGamePriceStr, getOfferPricing } from '../utils/offers';
 import GameCoverImage from './GameCoverImage';
 import PlatformTags from './PlatformTags';
 
@@ -69,18 +69,23 @@ export default function GameCatalogueCard({
           <div className="flex flex-col leading-tight">
             {showCrossedOfferPrice && offerPricing ? (
               <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
-                ₹{offerPricing.crossedOutPrice}
+                {formatRupeeAmount(offerPricing.crossedOutPrice)}
               </span>
             ) : (
               game.onSale &&
               game.originalPrice && (
                 <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
-                  {game.originalPrice}
+                  {formatRupeeAmount(game.originalPrice)}
                 </span>
               )
             )}
-            <span className="text-xs sm:text-[15px] font-black text-gray-900">
-              {displayPrice}
+            <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
+              <span className="text-xs sm:text-[15px] font-black text-gray-900">
+                {formatRupeeAmount(displayPrice)}
+              </span>
+              <span className="text-[9px] sm:text-[11px] font-semibold text-[#6B7280]">
+                /month
+              </span>
             </span>
           </div>
 

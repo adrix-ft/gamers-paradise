@@ -1,6 +1,8 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore, isGameAvailable } from '../context/StoreContext';
 import { FALLBACK_COVER_SVG, buildWhatsAppOrderUrl, getGameCoverUrl } from '../utils/image';
+import { formatRupeeAmount } from '../utils/offers';
+import { parseGameGenres } from '../utils/genres';
 import { normalizeGameKey, stripPlatformSuffix } from '../utils/sheetAvailability';
 import {
   ArrowLeft,
@@ -21,6 +23,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../utils/api';
 import GameCoverImage from './GameCoverImage';
 import PlatformTags from './PlatformTags';
+import { extractYouTubeVideoId } from './VideoModal';
 
 const STEAM_DETAILS_CACHE_KEY = 'gp_steam_details_cache_v1';
 interface CachedSteamDetails {
@@ -130,6 +133,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [infoVariant, setInfoVariant] = useState<'primary' | 'secondary' | null>(null);
   const [isAboutExpanded, setIsAboutExpanded] = useState(false);
+  const [inlineTrailerActive, setInlineTrailerActive] = useState(false);
   const [mobileSectionTab, setMobileSectionTab] = useState<'about' | 'gallery' | 'similar'>('about');
 
   const [steamScreenshots, setSteamScreenshots] = useState<Array<{ thumb: string; full: string }>>([]);
@@ -166,6 +170,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     setRentMonths(1);
     setSelectedImage(null);
     setIsAboutExpanded(false);
+    setInlineTrailerActive(false);
     setMobileSectionTab('about');
     setSteamScreenshots([]);
     setSteamSummary('');
@@ -238,7 +243,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
 
   const similarGames = useMemo(() => {
     if (!game) return [];
-    const genreLower = (game.genre || '').toLowerCase();
+    const currentGenres = new Set(parseGameGenres(game.genre).map((g) => g.toLowerCase()));
     const firstWord = game.title.split(/\s+/)[0]?.toLowerCase() || '';
     const pool = catalog.filter(
       (g) =>
@@ -250,7 +255,9 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
       .filter((g) => g.title !== game.title)
       .map((g) => {
         let score = 0;
-        if (genreLower && g.genre && g.genre.toLowerCase() === genreLower) score += 4;
+        const gGenres = parseGameGenres(g.genre).map((x) => x.toLowerCase());
+        const overlap = gGenres.filter((x) => currentGenres.has(x)).length;
+        score += overlap * 4;
         if (firstWord.length > 3 && g.title.toLowerCase().includes(firstWord)) score += 3;
         if (g.categories?.some((c) => game.categories?.includes(c) && c !== 'Store')) score += 1;
         return { game: g, score };
@@ -419,11 +426,14 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
               tagColors={game.tagColors}
               className="flex gap-1.5 z-20 relative"
             />
-            {game.genre && (
-              <span className="hidden sm:inline-block px-3 py-1 text-xs font-black uppercase tracking-wider bg-blue-500/80 backdrop-blur border border-blue-400/50 text-white rounded-full shadow-sm">
-                {game.genre}
+            {parseGameGenres(game.genre).map((g) => (
+              <span
+                key={g}
+                className="px-2.5 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-xs font-black uppercase tracking-wider bg-[#0B2D5B]/85 backdrop-blur border border-white/25 text-white rounded-full shadow-sm"
+              >
+                {g}
               </span>
-            )}
+            ))}
           </motion.div>
 
           <motion.h1
@@ -451,11 +461,12 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             </div>
             {game.trailer && (
               <button
+                type="button"
                 onClick={() => setPlayingTrailerUrl(game.trailer!)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur border border-white/25 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white hover:bg-amber-400 text-gray-900 text-[10px] sm:text-xs font-black uppercase tracking-wider cursor-pointer transition-colors shadow-lg"
               >
-                <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="currentColor" />
-                <span>Trailer</span>
+                <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-600" fill="currentColor" />
+                <span>Watch Trailer</span>
               </button>
             )}
           </motion.div>
@@ -561,8 +572,9 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                           </button>
                         </div>
                       </div>
-                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
-                        ₹{primaryMonthlyPrice}/mo
+                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
+                        ₹{primaryMonthlyPrice.toLocaleString('en-IN')}
+                        <span className="text-[10px] sm:text-xs font-semibold text-[#6B7280]">/month</span>
                       </span>
                     </div>
                   )}
@@ -604,8 +616,9 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                           </button>
                         </div>
                       </div>
-                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0">
-                        ₹{secondaryMonthlyPrice}/mo
+                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
+                        ₹{secondaryMonthlyPrice.toLocaleString('en-IN')}
+                        <span className="text-[10px] sm:text-xs font-semibold text-[#6B7280]">/month</span>
                       </span>
                     </div>
                   )}
@@ -659,10 +672,17 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                       </span>
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-4xl font-black text-gray-900">₹{totalRentPrice}</span>
+                      <span className="text-2xl sm:text-4xl font-black text-gray-900">
+                        ₹{totalRentPrice.toLocaleString('en-IN')}
+                        {rentMonths === 1 && (
+                          <span className="text-xs sm:text-base font-semibold text-[#6B7280] ml-0.5">
+                            /month
+                          </span>
+                        )}
+                      </span>
                       {officialStorePrice && (
                         <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
-                          Store: {officialStorePrice}
+                          Store: {formatRupeeAmount(officialStorePrice)}
                         </span>
                       )}
                     </div>
@@ -761,6 +781,77 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
               Similar
             </button>
           </div>
+
+          {/* Inline Official Trailer (Fast click-to-play facade so page loads instantly) */}
+          {game.trailer && (() => {
+            const ytId = extractYouTubeVideoId(game.trailer);
+            const isMp4 = game.trailer.toLowerCase().split('?')[0].endsWith('.mp4');
+            const thumbUrl = ytId
+              ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
+              : coverUrl;
+
+            return (
+              <div className={`${mobileSectionTab === 'gallery' ? 'block' : 'hidden lg:block'} space-y-2.5`}>
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-sm lg:text-xl font-black text-gray-900 uppercase tracking-wider">
+                    Official Trailer
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setPlayingTrailerUrl(game.trailer!)}
+                    className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#0B2D5B] hover:underline cursor-pointer"
+                  >
+                    Open Fullscreen ↗
+                  </button>
+                </div>
+
+                <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-[#E5E7EB] shadow-md">
+                  {inlineTrailerActive ? (
+                    isMp4 ? (
+                      <video
+                        src={game.trailer}
+                        controls
+                        autoPlay
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <iframe
+                        src={
+                          ytId
+                            ? `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`
+                            : game.trailer
+                        }
+                        title={`${game.title} Trailer`}
+                        className="w-full h-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setInlineTrailerActive(true)}
+                      aria-label={`Play ${game.title} trailer`}
+                      className="group relative w-full h-full cursor-pointer block"
+                    >
+                      <img
+                        src={thumbUrl}
+                        alt={`${game.title} trailer thumbnail`}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-[1.02] transition-all duration-300"
+                      />
+                      <div className="absolute inset-0 bg-black/30 group-hover:bg-black/15 transition-colors flex items-center justify-center">
+                        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-red-600 group-hover:bg-red-500 text-white flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform">
+                          <Play className="w-6 h-6 sm:w-7 sm:h-7 ml-0.5" fill="currentColor" />
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Gallery with Slide Arrows & Draggable Slidebar */}
           {displayScreenshots && displayScreenshots.length > 0 && (
@@ -913,8 +1004,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                       {sim.title}
                     </h3>
                     <div className="mt-1.5 sm:mt-2 flex items-center justify-between">
-                      <span className="text-xs sm:text-sm font-black text-gray-900">
-                        {sim.rentPrice || sim.price}
+                      <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
+                        <span className="text-xs sm:text-sm font-black text-gray-900">
+                          {formatRupeeAmount(sim.rentPrice || sim.price)}
+                        </span>
+                        <span className="text-[9px] sm:text-[10px] font-semibold text-[#6B7280]">
+                          /month
+                        </span>
                       </span>
                       <span className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-600">
                         View →

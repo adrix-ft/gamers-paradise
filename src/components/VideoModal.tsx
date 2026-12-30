@@ -2,22 +2,32 @@ import { useStore } from '../context/StoreContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 
+export function extractYouTubeVideoId(rawUrl: string): string | null {
+  const url = (rawUrl || '').trim();
+  if (!url) return null;
+  const patterns = [
+    /(?:youtube\.com|youtube-nocookie\.com)\/(?:watch\?v=|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{6,})/i,
+    /youtu\.be\/([a-zA-Z0-9_-]{6,})/i,
+    /[?&]v=([a-zA-Z0-9_-]{6,})/i,
+  ];
+  for (const re of patterns) {
+    const match = url.match(re);
+    if (match?.[1]) return match[1].split(/[?&/]/)[0];
+  }
+  return null;
+}
+
 export default function VideoModal() {
   const { playingTrailerUrl, setPlayingTrailerUrl } = useStore();
 
   if (!playingTrailerUrl) return null;
 
-  // Attempt to parse YouTube URL for embed
-  let embedUrl = playingTrailerUrl;
-  if (playingTrailerUrl.includes('youtube.com/watch?v=')) {
-    const videoId = playingTrailerUrl.split('v=')[1].split('&')[0];
-    embedUrl = `https://www.youtube.com/embed/${videoId}?autoplay=1`;
-  } else if (playingTrailerUrl.includes('youtu.be/')) {
-    const videoId = playingTrailerUrl.split('youtu.be/')[1].split('?')[0];
-    embedUrl = `https://www.youtube.com/embed/${videoId}?autoplay=1`;
-  }
+  const ytId = extractYouTubeVideoId(playingTrailerUrl);
+  const embedUrl = ytId
+    ? `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`
+    : playingTrailerUrl;
 
-  const isMp4 = playingTrailerUrl.toLowerCase().endsWith('.mp4');
+  const isMp4 = playingTrailerUrl.toLowerCase().split('?')[0].endsWith('.mp4');
 
   return (
     <AnimatePresence>

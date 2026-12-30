@@ -17,6 +17,7 @@ import {
   groupGamesByFirstLetter,
   sortGamesList,
 } from '../utils/catalogue';
+import { gameMatchesGenre, getAvailableGenresFromGames } from '../utils/genres';
 import AlphabetJumpBar from './AlphabetJumpBar';
 import GameCatalogueCard from './GameCatalogueCard';
 
@@ -36,6 +37,7 @@ export default function ShopGames() {
   const [searchTerm, setSearchTerm] = useState('');
   const [priceFilter, setPriceFilter] = useState<PriceFilter>('all');
   const [platformChoice, setPlatformChoice] = useState<PlatformChoice>('all');
+  const [genreFilter, setGenreFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('az');
   const [selectedLetter, setSelectedLetter] = useState<string>('ALL');
   const [visibleCount, setVisibleCount] = useState(40);
@@ -44,12 +46,13 @@ export default function ShopGames() {
   const activeFilterCount =
     (priceFilter !== 'all' ? 1 : 0) +
     (platformChoice !== 'all' ? 1 : 0) +
+    (genreFilter !== 'all' ? 1 : 0) +
     (shopOffersOnly ? 1 : 0) +
     (selectedLetter !== 'ALL' ? 1 : 0);
 
   useEffect(() => {
     setVisibleCount(selectedLetter === 'ALL' ? 40 : 200);
-  }, [searchTerm, priceFilter, platformChoice, sortBy, shopOffersOnly, selectedLetter]);
+  }, [searchTerm, priceFilter, platformChoice, genreFilter, sortBy, shopOffersOnly, selectedLetter]);
 
   const dbGames = useMemo(() => {
     return catalog.filter(
@@ -59,6 +62,8 @@ export default function ShopGames() {
         matchesPlatform(g.categories, 'PS')
     );
   }, [catalog]);
+
+  const availableGenres = useMemo(() => getAvailableGenresFromGames(dbGames), [dbGames]);
 
   const exclusiveOfferTitles = useMemo(() => {
     return new Set(selectExclusiveOfferGames(dbGames, 15).map((g) => g.title));
@@ -70,6 +75,7 @@ export default function ShopGames() {
     return dbGames.filter((game) => {
       if (query && !game.title.toLowerCase().includes(query)) return false;
       if (shopOffersOnly && !exclusiveOfferTitles.has(game.title)) return false;
+      if (!gameMatchesGenre(game, genreFilter)) return false;
 
       const cats = (game.categories || []).map((c) => c.toUpperCase());
       const hasPS5 = cats.includes('PS5');
@@ -85,7 +91,7 @@ export default function ShopGames() {
 
       return true;
     });
-  }, [dbGames, searchTerm, priceFilter, platformChoice, shopOffersOnly, exclusiveOfferTitles]);
+  }, [dbGames, searchTerm, priceFilter, platformChoice, genreFilter, shopOffersOnly, exclusiveOfferTitles]);
 
   const availableLetters = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -292,6 +298,44 @@ export default function ShopGames() {
           </div>
         </div>
 
+        {/* Genre Filter Row */}
+        {availableGenres.length > 0 && (
+          <div
+            className={`${
+              showMobileFilters ? 'flex' : 'hidden'
+            } md:flex items-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar pb-0.5 pt-2.5 border-t border-[#E5E7EB]/60`}
+          >
+            <span className="hidden sm:inline text-[11px] font-black uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
+              Genre:
+            </span>
+            <button
+              type="button"
+              onClick={() => setGenreFilter('all')}
+              className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+                genreFilter === 'all'
+                  ? 'bg-[#0B2D5B] text-white border-[#0B2D5B] shadow-sm'
+                  : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
+              }`}
+            >
+              All Genres
+            </button>
+            {availableGenres.map((genre) => (
+              <button
+                key={genre}
+                type="button"
+                onClick={() => setGenreFilter(genre)}
+                className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+                  genreFilter === genre
+                    ? 'bg-[#0B2D5B] text-white border-[#0B2D5B] shadow-sm'
+                    : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
+                }`}
+              >
+                {genre}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* A–Z First-Letter Quick Jump Index */}
         <div className="pt-3 border-t border-[#E5E7EB]/80">
           <AlphabetJumpBar
@@ -311,6 +355,7 @@ export default function ShopGames() {
         </span>
         {(priceFilter !== 'all' ||
           platformChoice !== 'all' ||
+          genreFilter !== 'all' ||
           shopOffersOnly ||
           searchTerm ||
           selectedLetter !== 'ALL') && (
@@ -318,6 +363,7 @@ export default function ShopGames() {
             onClick={() => {
               setPriceFilter('all');
               setPlatformChoice('all');
+              setGenreFilter('all');
               setShopOffersOnly(false);
               setSearchTerm('');
               setSelectedLetter('ALL');

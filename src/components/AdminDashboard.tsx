@@ -34,6 +34,7 @@ import { BrandMark } from './BrandLogo';
 import { getGameCoverUrl } from '../utils/image';
 import { CustomerReview, LOCAL_REVIEWS_KEY, compressImageForUpload } from '../utils/reviews';
 import { DEFAULT_PS_PLUS_DATA, PsPlusSheetData, PsPlusTierPricing } from '../utils/sheetAvailability';
+import { GAME_GENRES, parseGameGenres } from '../utils/genres';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://gamers-paradise-umzl.onrender.com';
 
@@ -56,6 +57,7 @@ interface GameFormState {
   customCoverUrl: string;
   horizontalCoverUrl: string;
   trailer: string;
+  genre: string;
   description: string;
   screenshots: string[];
   originalGame?: Game;
@@ -94,6 +96,7 @@ function gameToFormState(game?: Game): GameFormState {
       customCoverUrl: '',
       horizontalCoverUrl: '',
       trailer: '',
+      genre: '',
       description: '',
       screenshots: [],
     };
@@ -122,6 +125,7 @@ function gameToFormState(game?: Game): GameFormState {
     customCoverUrl: game.customCoverUrl || '',
     horizontalCoverUrl: game.horizontalCoverUrl || '',
     trailer: game.trailer || '',
+    genre: game.genre || '',
     description: game.description || '',
     screenshots: Array.isArray(game.screenshots) ? [...game.screenshots] : [],
     originalGame: game,
@@ -170,6 +174,7 @@ function formStateToGame(form: GameFormState): Game {
     customCoverUrl: form.customCoverUrl.trim(),
     horizontalCoverUrl: form.horizontalCoverUrl.trim(),
     trailer: form.trailer.trim(),
+    genre: parseGameGenres(form.genre).join(', '),
     description: form.description,
     screenshots: form.screenshots.map((s) => s.trim()).filter(Boolean),
   };
@@ -1099,6 +1104,11 @@ export default function AdminDashboard() {
                               {!hasCover && live && (
                                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold uppercase tracking-wider">
                                   No Cover
+                                </span>
+                              )}
+                              {game.genre && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-[#0B2D5B] border border-blue-200 font-bold uppercase tracking-wider">
+                                  {game.genre}
                                 </span>
                               )}
                             </div>
@@ -2275,6 +2285,47 @@ export default function AdminDashboard() {
                           className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
                         />
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Genre Selector (Multi-pick pills + Custom input) */}
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                      Genre (pick one or more, or type custom separated by commas)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.genre}
+                      onChange={(e) => setFormData({ ...formData, genre: e.target.value })}
+                      placeholder="e.g. Action-Adventure, Open World"
+                      className="w-full bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3.5 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {GAME_GENRES.map((g) => {
+                        const selected = parseGameGenres(formData.genre).some(
+                          (item) => item.toLowerCase() === g.toLowerCase()
+                        );
+                        return (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => {
+                              const current = parseGameGenres(formData.genre);
+                              const next = selected
+                                ? current.filter((item) => item.toLowerCase() !== g.toLowerCase())
+                                : [...current, g];
+                              setFormData({ ...formData, genre: next.join(', ') });
+                            }}
+                            className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#0B2D5B] text-white border-[#0B2D5B]'
+                                : 'bg-[#FCFBF6] text-[#4B5563] border-[#E5E7EB] hover:border-[#0B2D5B]/50 hover:text-gray-900'
+                            }`}
+                          >
+                            {g}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useStore, matchesPlatform, isGameAvailable } from '../context/StoreContext';
+import { formatRupeeAmount } from '../utils/offers';
 import { FALLBACK_COVER_SVG, getGameCoverUrl } from '../utils/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShoppingCart, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -171,14 +172,25 @@ export default function Hero() {
                   const isAvailablePS = activeGame.categories?.some(c => c.includes('PS'));
                   const showPSPrice = isAvailablePS && activeGame.variants && activeGame.variants.length > 0;
                   const displayPrice = showPSPrice ? activeGame.variants![0].price : (activeGame.rentPrice || activeGame.price);
-                  const displayOriginalPrice = showPSPrice ? activeGame.variants![0].originalPrice : (activeGame.onSale ? activeGame.originalPrice : undefined);
+                  const displayOriginalPrice = showPSPrice
+                    ? (activeGame.variants![0].originalPrice || (activeGame.onSale ? activeGame.originalPrice : undefined))
+                    : (activeGame.onSale ? activeGame.originalPrice : undefined);
                   
                   return (
-                    <div className="flex items-baseline gap-1.5 sm:gap-2 sm:mb-4 shrink-0">
+                    <div className="flex items-baseline gap-1.5 sm:gap-2 sm:mb-4 shrink-0 flex-wrap">
                       {displayOriginalPrice && (
-                        <span className="text-[10px] sm:text-xs font-bold text-red-400 line-through decoration-red-400/50">{displayOriginalPrice}</span>
+                        <span className="text-[10px] sm:text-xs font-bold text-red-400 line-through decoration-red-400/50">
+                          {formatRupeeAmount(displayOriginalPrice)}
+                        </span>
                       )}
-                      <span className="text-lg sm:text-3xl font-black text-gray-900">{displayPrice}</span>
+                      <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
+                        <span className="text-lg sm:text-3xl font-black text-gray-900">
+                          {formatRupeeAmount(displayPrice)}
+                        </span>
+                        <span className="text-[10px] sm:text-sm font-semibold text-[#6B7280]">
+                          /month
+                        </span>
+                      </span>
                     </div>
                   );
                 })()}
