@@ -539,40 +539,40 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                   {hasPrimaryOption && (
                     <div
                       onClick={() => setRentAccessType('primary')}
-                      className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
                         activeAccessType === 'primary'
                           ? 'bg-white border-gray-900 ring-1 ring-gray-900/15 shadow-sm'
                           : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
                       }`}
                     >
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <div
-                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            activeAccessType === 'primary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
-                          }`}
-                        >
-                          {activeAccessType === 'primary' && (
-                            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
+                      <div className="flex items-center justify-between lg:justify-start gap-2 sm:gap-3 w-full lg:w-auto">
+                        <div className="flex items-center gap-1.5 sm:gap-2.5">
+                          <div
+                            className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              activeAccessType === 'primary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+                            }`}
+                          >
+                            {activeAccessType === 'primary' && (
+                              <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                            )}
+                          </div>
+                          <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-gray-900 whitespace-nowrap">
                             Primary
                           </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setInfoVariant('primary');
-                            }}
-                            className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
-                            title="What is Primary Access?"
-                          >
-                            <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                          </button>
                         </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInfoVariant('primary');
+                          }}
+                          className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-1 cursor-pointer shrink-0"
+                          title="What is Primary Access?"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
+                      <span className="pl-5 lg:pl-0 text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
                         ₹{primaryMonthlyPrice.toLocaleString('en-IN')}
                         <span className="text-[10px] sm:text-xs font-semibold text-[#6B7280]">/month</span>
                       </span>
@@ -583,40 +583,40 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                   {hasSecondaryOption && (
                     <div
                       onClick={() => setRentAccessType('secondary')}
-                      className={`flex items-center justify-between p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 p-2.5 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
                         activeAccessType === 'secondary'
                           ? 'bg-white border-gray-900 ring-1 ring-gray-900/15 shadow-sm'
                           : 'bg-[#FCFBF6] border-[#E5E7EB] hover:border-[#D1D5DB]'
                       }`}
                     >
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <div
-                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            activeAccessType === 'secondary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
-                          }`}
-                        >
-                          {activeAccessType === 'secondary' && (
-                            <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wide text-gray-900 truncate">
+                      <div className="flex items-center justify-between lg:justify-start gap-2 sm:gap-3 w-full lg:w-auto">
+                        <div className="flex items-center gap-1.5 sm:gap-2.5">
+                          <div
+                            className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              activeAccessType === 'secondary' ? 'border-emerald-500' : 'border-[#D1D5DB]'
+                            }`}
+                          >
+                            {activeAccessType === 'secondary' && (
+                              <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                            )}
+                          </div>
+                          <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-gray-900 whitespace-nowrap">
                             Secondary
                           </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setInfoVariant('secondary');
-                            }}
-                            className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-0.5 sm:p-1 cursor-pointer shrink-0"
-                            title="What is Secondary Access?"
-                          >
-                            <Info className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                          </button>
                         </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInfoVariant('secondary');
+                          }}
+                          className="text-[#4B5563] hover:text-gray-900 bg-[#F5F4EE] rounded-full p-1 cursor-pointer shrink-0"
+                          title="What is Secondary Access?"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      <span className="text-xs sm:text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
+                      <span className="pl-5 lg:pl-0 text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
                         ₹{secondaryMonthlyPrice.toLocaleString('en-IN')}
                         <span className="text-[10px] sm:text-xs font-semibold text-[#6B7280]">/month</span>
                       </span>

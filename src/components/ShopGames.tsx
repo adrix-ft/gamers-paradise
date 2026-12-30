@@ -199,10 +199,10 @@ export default function ShopGames() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between md:justify-end gap-2 sm:gap-3">
+          <div className="flex items-center justify-between md:justify-end gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap">
             <button
               onClick={() => setShopOffersOnly(!shopOffersOnly)}
-              className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
                 shopOffersOnly
                   ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                   : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300'
@@ -212,7 +212,25 @@ export default function ShopGames() {
               <span>Offers Only</span>
             </button>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex-1 md:flex-none justify-between">
+            {availableGenres.length > 0 && (
+              <div className="flex items-center gap-1.5 bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex-1 sm:flex-none min-w-0">
+                <select
+                  value={genreFilter}
+                  onChange={(e) => setGenreFilter(e.target.value)}
+                  aria-label="Filter by genre"
+                  className="bg-transparent text-[11px] sm:text-xs font-bold text-gray-900 uppercase tracking-wider focus:outline-none cursor-pointer w-full sm:w-auto max-w-[170px] truncate"
+                >
+                  <option value="all">All Genres</option>
+                  {availableGenres.map((genre) => (
+                    <option key={genre} value={genre}>
+                      {genre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex-1 sm:flex-none justify-between">
               <div className="flex items-center gap-1.5">
                 <ArrowUpDown className="w-3.5 h-3.5 text-[#4B5563]" />
                 <select
@@ -297,44 +315,6 @@ export default function ShopGames() {
             ))}
           </div>
         </div>
-
-        {/* Genre Filter Row */}
-        {availableGenres.length > 0 && (
-          <div
-            className={`${
-              showMobileFilters ? 'flex' : 'hidden'
-            } md:flex items-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar pb-0.5 pt-2.5 border-t border-[#E5E7EB]/60`}
-          >
-            <span className="hidden sm:inline text-[11px] font-black uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
-              Genre:
-            </span>
-            <button
-              type="button"
-              onClick={() => setGenreFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
-                genreFilter === 'all'
-                  ? 'bg-[#0B2D5B] text-white border-[#0B2D5B] shadow-sm'
-                  : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
-              }`}
-            >
-              All Genres
-            </button>
-            {availableGenres.map((genre) => (
-              <button
-                key={genre}
-                type="button"
-                onClick={() => setGenreFilter(genre)}
-                className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
-                  genreFilter === genre
-                    ? 'bg-[#0B2D5B] text-white border-[#0B2D5B] shadow-sm'
-                    : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
-                }`}
-              >
-                {genre}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* A–Z First-Letter Quick Jump Index */}
         <div className="pt-3 border-t border-[#E5E7EB]/80">

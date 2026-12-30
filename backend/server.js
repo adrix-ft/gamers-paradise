@@ -70,8 +70,8 @@ const settingsCache = {};
 const settingsCacheTime = {};
 
 // ==================== SETTINGS WRAPPER (SUPABASE) ====================
-async function getSetting(key, defaultVal, filePath) {
-  if (settingsCache[key] && Date.now() - (settingsCacheTime[key] || 0) < CACHE_DURATION) {
+async function getSetting(key, defaultVal, filePath, bypassCache = false) {
+  if (!bypassCache && settingsCache[key] && Date.now() - (settingsCacheTime[key] || 0) < CACHE_DURATION) {
     return settingsCache[key];
   }
   try {
@@ -320,7 +320,7 @@ app.post('/api/products', async (req, res) => {
     if (error) throw error;
     
     const inserted = data[0];
-    const extraData = await getSetting('gameExtraData', {}, gameExtraPath);
+    const extraData = await getSetting('gameExtraData', {}, gameExtraPath, true);
     const nextExtra = {
       ...(extraData[inserted.title] || {}),
       ...(customTags !== undefined ? { customTags } : {}),
@@ -356,7 +356,7 @@ app.put('/api/products/:title', async (req, res) => {
     }
     
     const updated = data[0];
-    const extraData = await getSetting('gameExtraData', {}, gameExtraPath);
+    const extraData = await getSetting('gameExtraData', {}, gameExtraPath, true);
     const prevExtra = extraData[title] || {};
     const nextExtra = {
       ...prevExtra,

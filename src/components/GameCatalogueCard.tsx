@@ -57,16 +57,16 @@ export default function GameCatalogueCard({
 
       <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between bg-[#FCFBF6]">
         <div>
-          <h3 className="text-[11px] sm:text-[13px] font-bold text-[#1F2937] group-hover:text-[#0B2D5B] truncate uppercase tracking-tight transition-colors">
+          <h3 className="text-[11px] sm:text-[13px] font-bold text-[#1F2937] group-hover:text-[#0B2D5B] line-clamp-1 uppercase tracking-tight transition-colors">
             {game.title}
           </h3>
-          <p className="hidden sm:block text-[10px] text-[#6B7280] font-semibold tracking-wider uppercase mt-0.5 truncate">
+          <p className="text-[9px] sm:text-[10px] text-[#6B7280] font-semibold tracking-wider uppercase mt-0.5 truncate">
             {game.genre || 'PlayStation Edition'}
           </p>
         </div>
 
         <div className="mt-2 sm:mt-2.5 pt-2 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-1.5">
-          <div className="flex flex-col leading-tight">
+          <div className="flex flex-col leading-tight min-w-0">
             {showCrossedOfferPrice && offerPricing ? (
               <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
                 {formatRupeeAmount(offerPricing.crossedOutPrice)}
@@ -89,7 +89,7 @@ export default function GameCatalogueCard({
             </span>
           </div>
 
-          <span className="px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937] group-hover:bg-[#0B2D5B] group-hover:text-white group-hover:border-[#0B2D5B] text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider transition-colors">
+          <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937] group-hover:bg-[#0B2D5B] group-hover:text-white group-hover:border-[#0B2D5B] text-[10px] font-extrabold uppercase tracking-wider transition-colors shrink-0">
             View
           </span>
         </div>
