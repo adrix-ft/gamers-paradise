@@ -374,10 +374,12 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
 
   const coverUrl =
     selectedImage ||
-    game.horizontalCoverUrl ||
     (displayScreenshots.length > 0
       ? displayScreenshots[0].full
-      : game.customCoverUrl || steamHeaderImage || getGameCoverUrl(game.title));
+      : game.horizontalCoverUrl ||
+        game.customCoverUrl ||
+        steamHeaderImage ||
+        getGameCoverUrl(game.title));
 
   // Exact per-console + per-access monthly prices from database variants
   const gameIsAvailable = isGameAvailable(game);
@@ -932,7 +934,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                     fetchPriority={idx === 0 ? 'high' : 'auto'}
                     onClick={() => setSelectedImage(shot.full)}
                     className={`h-32 sm:h-40 md:h-52 w-auto rounded-xl snap-start border shadow-md object-cover cursor-pointer transition-all shrink-0 ${
-                      selectedImage === shot.full
+                      (selectedImage ? selectedImage === shot.full : idx === 0)
                         ? 'border-[#0B2D5B] ring-2 ring-[#0B2D5B]/30'
                         : 'border-[#E5E7EB] hover:opacity-85'
                     }`}
