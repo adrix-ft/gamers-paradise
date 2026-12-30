@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../utils/api';
-import { FALLBACK_COVER_SVG, getGameCoverUrl } from '../utils/image';
+import { getGameCoverUrl } from '../utils/image';
 import { stripPlatformSuffix } from '../utils/sheetAvailability';
 
 const COVER_CACHE_STORAGE_KEY = 'trust_vault_cover_cache_v1';
@@ -80,11 +80,15 @@ export default function GameCoverImage({
   const initialSrc = customCoverUrl || coverCache[cacheKey] || getGameCoverUrl(title);
   const [src, setSrc] = useState<string>(initialSrc);
   const [attemptedDynamic, setAttemptedDynamic] = useState<boolean>(Boolean(customCoverUrl));
+  const [loaded, setLoaded] = useState<boolean>(false);
+  const [failed, setFailed] = useState<boolean>(false);
 
   useEffect(() => {
     const nextSrc = customCoverUrl || coverCache[cacheKey] || getGameCoverUrl(title);
     setSrc(nextSrc);
     setAttemptedDynamic(Boolean(customCoverUrl));
+    setLoaded(false);
+    setFailed(false);
   }, [title, customCoverUrl, cacheKey]);
 
   const handleError = async () => {
@@ -99,25 +103,57 @@ export default function GameCoverImage({
         return;
       }
     }
-    // If Steam library_600x900_2x.jpg fails on some older games, fall back to header.jpg before SVG
+    // If Steam library_600x900_2x.jpg fails on some older games, fall back to header.jpg
     if (src.includes('library_600x900')) {
       setSrc(src.replace(/library_600x900(_2x)?\.jpg/, 'header.jpg'));
       return;
     }
-    if (src !== FALLBACK_COVER_SVG) {
-      setSrc(FALLBACK_COVER_SVG);
-    }
+    setFailed(true);
   };
 
+  if (failed) {
+    return (
+      <div className="w-full h-full cover-pixel-loader flex flex-col items-center justify-center p-3 text-center gap-2">
+        <div className="grid grid-cols-2 gap-1">
+          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/30" />
+          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/15" />
+          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/15" />
+          <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/30" />
+        </div>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#4B5563] line-clamp-2">
+          {title}
+        </span>
+      </div>
+    );
+  }
+
   return (
-    <img
-      src={src}
-      alt={alt || title}
-      loading={priority ? 'eager' : 'lazy'}
-      decoding="async"
-      fetchPriority={priority ? 'high' : 'auto'}
-      onError={handleError}
-      className={className}
-    />
+    <div className="relative w-full h-full overflow-hidden">
+      {!loaded && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 cover-pixel-loader flex items-center justify-center"
+        >
+          <div className="grid grid-cols-2 gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-1" />
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-2" />
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-4" />
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0B2D5B]/45 pixel-dot-3" />
+          </div>
+        </div>
+      )}
+      <img
+        src={src}
+        alt={alt || title}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchPriority={priority ? 'high' : 'auto'}
+        onLoad={() => setLoaded(true)}
+        onError={handleError}
+        className={`${className} transition-opacity duration-300 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </div>
   );
 }

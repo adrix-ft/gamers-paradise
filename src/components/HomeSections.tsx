@@ -136,10 +136,10 @@ export default function HomeSections() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B2D5B] shrink-0" />
-                <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                <h2 className="text-sm sm:text-xl font-bold tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
                   Browse Games A–Z
                 </h2>
-                <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[10px] font-black text-[#4B5563] shrink-0">
+                <span className="hidden xs:inline-flex px-2 py-0.5 rounded-full bg-[#FCFBF6] border border-[#E5E7EB] text-[10px] font-semibold text-[#4B5563] shrink-0">
                   {azBaseFiltered.length} Titles
                 </span>
               </div>
@@ -186,7 +186,7 @@ export default function HomeSections() {
                     key={opt.id}
                     type="button"
                     onClick={() => setAzPlatform(opt.id as HomePlatform)}
-                    className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-medium uppercase tracking-wider transition-all cursor-pointer ${
                       azPlatform === opt.id
                         ? 'bg-white text-gray-900 shadow-2xs border border-[#E5E7EB]'
                         : 'text-[#6B7280] hover:text-gray-900'
@@ -202,7 +202,7 @@ export default function HomeSections() {
                   value={azGenre}
                   onChange={(e) => setAzGenre(e.target.value)}
                   aria-label="Filter by genre"
-                  className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-900 focus:outline-none focus:border-[#0B2D5B] cursor-pointer"
+                  className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-[#F5F4EE] border border-[#E5E7EB] text-[10px] sm:text-xs font-medium uppercase tracking-wider text-gray-900 focus:outline-none focus:border-[#0B2D5B] cursor-pointer"
                 >
                   <option value="all">All Genres</option>
                   {availableGenres.map((genre) => (
@@ -216,7 +216,7 @@ export default function HomeSections() {
               <button
                 type="button"
                 onClick={() => setAzOrder((prev) => (prev === 'az' ? 'za' : 'az'))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[10px] sm:text-xs font-black uppercase tracking-wider text-gray-900 cursor-pointer shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-gray-900 cursor-pointer shrink-0 transition-colors"
               >
                 <ArrowUpDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#0B2D5B]" />
                 <span>{azOrder === 'az' ? 'A – Z' : 'Z – A'}</span>
@@ -262,11 +262,11 @@ export default function HomeSections() {
               <div key={letter} className="space-y-2.5 sm:space-y-3.5">
                 {/* Circular Letter Badge Header */}
                 <div className="flex items-center gap-2.5 sm:gap-3">
-                  <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#0B2D5B] text-white font-black text-xs sm:text-sm flex items-center justify-center shadow-sm shrink-0">
+                  <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#0B2D5B] text-white font-semibold text-xs sm:text-sm flex items-center justify-center shadow-sm shrink-0">
                     {letter}
                   </span>
                   <div className="h-px flex-1 bg-[#E5E7EB]" />
-                  <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#6B7280] bg-[#FCFBF6] border border-[#E5E7EB] px-2.5 py-0.5 sm:py-1 rounded-full shrink-0">
+                  <span className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-[#6B7280] bg-[#FCFBF6] border border-[#E5E7EB] px-2.5 py-0.5 sm:py-1 rounded-full shrink-0">
                     {games.length} {games.length === 1 ? 'Game' : 'Games'}
                   </span>
                 </div>
@@ -327,11 +327,11 @@ export default function HomeSections() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Star className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" fill="currentColor" />
-                <h2 className="text-sm sm:text-xl font-black tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
+                <h2 className="text-sm sm:text-xl font-bold tracking-wide sm:tracking-widest text-[#1F2937] uppercase truncate">
                   Customer Reviews
                 </h2>
                 {displayedReviews.length > 0 && (
-                  <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black shrink-0">
+                  <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-semibold shrink-0">
                     {avgRating} ★
                   </span>
                 )}
@@ -396,7 +396,7 @@ export default function HomeSections() {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-black text-gray-900 uppercase tracking-wide truncate">
+                    <h3 className="text-xs sm:text-sm font-semibold text-gray-900 uppercase tracking-wide truncate">
                       {rev.name}
                     </h3>
                     <p className="text-[10px] text-[#6B7280] font-medium">
@@ -430,7 +430,7 @@ export default function HomeSections() {
                   <button
                     type="button"
                     onClick={() => setPreviewPhoto(rev.photoUrl!)}
-                    className="group relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border border-[#E5E7EB] bg-[#F5F4EE] cursor-pointer shrink-0"
+                    className="group relative w-14 sm:w-16 aspect-[3/4] rounded-lg overflow-hidden border border-[#E5E7EB] bg-[#F5F4EE] cursor-pointer shrink-0"
                   >
                     <img
                       src={rev.photoUrl}
@@ -441,7 +441,7 @@ export default function HomeSections() {
                   <button
                     type="button"
                     onClick={handleOpenReviews}
-                    className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 hover:underline cursor-pointer"
+                    className="text-[10px] font-medium uppercase tracking-wider text-emerald-700 hover:underline cursor-pointer"
                   >
                     Write a Review →
                   </button>

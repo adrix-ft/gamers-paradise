@@ -100,8 +100,22 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     if (hasConsoleSpecific) {
       return {
         hasConsoleSpecific: true,
-        PS5: { primary: ps5Primary, secondary: ps5Secondary },
-        PS4: { primary: ps4Primary, secondary: ps4Secondary },
+        PS5: {
+          primary: ps5Primary,
+          primary2m: findExact('PS5 Primary 2M'),
+          primary3m: findExact('PS5 Primary 3M'),
+          secondary: ps5Secondary,
+          secondary2m: findExact('PS5 Secondary 2M'),
+          secondary3m: findExact('PS5 Secondary 3M'),
+        },
+        PS4: {
+          primary: ps4Primary,
+          primary2m: findExact('PS4 Primary 2M'),
+          primary3m: findExact('PS4 Primary 3M'),
+          secondary: ps4Secondary,
+          secondary2m: findExact('PS4 Secondary 2M'),
+          secondary3m: findExact('PS4 Secondary 3M'),
+        },
       };
     }
 
@@ -119,8 +133,22 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
     const catPS4 = Boolean(game?.categories?.some((c) => c.toUpperCase() === 'PS4'));
     return {
       hasConsoleSpecific: false,
-      PS5: { primary: catPS5 || !catPS4 ? pPrice : 0, secondary: catPS5 || !catPS4 ? sPrice : 0 },
-      PS4: { primary: catPS4 ? pPrice : 0, secondary: catPS4 ? sPrice : 0 },
+      PS5: {
+        primary: catPS5 || !catPS4 ? pPrice : 0,
+        primary2m: 0,
+        primary3m: 0,
+        secondary: catPS5 || !catPS4 ? sPrice : 0,
+        secondary2m: 0,
+        secondary3m: 0,
+      },
+      PS4: {
+        primary: catPS4 ? pPrice : 0,
+        primary2m: 0,
+        primary3m: 0,
+        secondary: catPS4 ? sPrice : 0,
+        secondary2m: 0,
+        secondary3m: 0,
+      },
     };
   }, [game]);
 
@@ -278,7 +306,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
   if (!game) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#4B5563]">
-        <h2 className="text-2xl font-black text-gray-900 uppercase tracking-wider mb-2">
+        <h2 className="text-2xl font-bold text-gray-900 uppercase tracking-wider mb-2">
           Game Not Found
         </h2>
         <p>The requested game could not be found in our catalog.</p>
@@ -359,7 +387,21 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
       : 'secondary';
   const activeMonthlyPrice =
     activeAccessType === 'primary' ? primaryMonthlyPrice : secondaryMonthlyPrice;
-  const totalRentPrice = activeMonthlyPrice * rentMonths;
+  const getPriceForMonths = (months: 1 | 2 | 3): number => {
+    if (months === 1) return activeMonthlyPrice;
+    const custom2m =
+      activeAccessType === 'primary'
+        ? selectedConsolePrices.primary2m
+        : selectedConsolePrices.secondary2m;
+    const custom3m =
+      activeAccessType === 'primary'
+        ? selectedConsolePrices.primary3m
+        : selectedConsolePrices.secondary3m;
+    if (months === 2 && custom2m > 0) return custom2m;
+    if (months === 3 && custom3m > 0) return custom3m;
+    return activeMonthlyPrice * months;
+  };
+  const totalRentPrice = getPriceForMonths(rentMonths);
   const accessLabel = activeAccessType === 'primary' ? 'Primary' : 'Secondary';
   const periodLabel = `${rentMonths} Month${rentMonths > 1 ? 's' : ''}`;
   const cartItemTitle = `${game.title} (${selectedConsole} ${accessLabel} - ${periodLabel})`;
@@ -391,7 +433,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
       <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-50">
         <button
           onClick={() => setSelectedCategory('Shop Games')}
-          className="flex items-center gap-1.5 bg-[#F5F4EE]/90 backdrop-blur-md border border-[#E5E7EB] text-[#1F2937] hover:text-gray-900 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all hover:bg-[#E5E7EB] shadow-md cursor-pointer"
+          className="flex items-center gap-1.5 bg-[#F5F4EE]/90 backdrop-blur-md border border-[#E5E7EB] text-[#1F2937] hover:text-gray-900 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-medium text-[10px] sm:text-xs uppercase tracking-wider transition-all hover:bg-[#E5E7EB] shadow-md cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Back
         </button>
@@ -429,7 +471,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             {parseGameGenres(game.genre).map((g) => (
               <span
                 key={g}
-                className="px-2.5 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-xs font-black uppercase tracking-wider bg-[#0B2D5B]/85 backdrop-blur border border-white/25 text-white rounded-full shadow-sm"
+                className="px-2.5 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-xs font-semibold uppercase tracking-wider bg-[#0B2D5B]/85 backdrop-blur border border-white/25 text-white rounded-full shadow-sm"
               >
                 {g}
               </span>
@@ -440,7 +482,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.08 }}
-            className="text-xl sm:text-5xl md:text-6xl font-black text-white uppercase tracking-tight leading-tight mb-1.5 sm:mb-2 drop-shadow-lg line-clamp-2"
+            className="text-xl sm:text-5xl md:text-6xl font-bold text-white uppercase tracking-tight leading-tight mb-1.5 sm:mb-2 drop-shadow-lg line-clamp-2"
           >
             {game.title}
           </motion.h1>
@@ -451,19 +493,11 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             transition={{ delay: 0.15 }}
             className="flex flex-wrap items-center gap-3 mt-1 drop-shadow-lg"
           >
-            <div className="hidden sm:flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <Star key={i} className="w-5 h-5 text-amber-400" fill="currentColor" />
-              ))}
-              <span className="text-sm text-amber-400 font-black ml-1">
-                MASTERPIECE
-              </span>
-            </div>
             {game.trailer && (
               <button
                 type="button"
                 onClick={() => setPlayingTrailerUrl(game.trailer!)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white hover:bg-amber-400 text-gray-900 text-[10px] sm:text-xs font-black uppercase tracking-wider cursor-pointer transition-colors shadow-lg"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white hover:bg-amber-400 text-gray-900 text-[10px] sm:text-xs font-semibold uppercase tracking-wider cursor-pointer transition-colors shadow-lg"
               >
                 <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-red-600" fill="currentColor" />
                 <span>Watch Trailer</span>
@@ -493,7 +527,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             {/* Console Selector */}
             {hasPS5 && hasPS4 ? (
               <div className="space-y-1.5">
-                <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                <h3 className="text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-widest">
                   Select Platform
                 </h3>
                 <div className="flex p-1 bg-[#F5F4EE] rounded-xl border border-[#E5E7EB]">
@@ -520,8 +554,8 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
               </div>
             ) : (hasPS5 || hasPS4) && (
               <div className="flex items-center justify-between text-[10px] sm:text-[11px]">
-                <span className="font-black text-[#4B5563] uppercase tracking-widest">Platform</span>
-                <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-black uppercase tracking-wider">
+                <span className="font-semibold text-[#4B5563] uppercase tracking-widest">Platform</span>
+                <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold uppercase tracking-wider">
                   {hasPS5 ? 'PS5' : 'PS4'} Only
                 </span>
               </div>
@@ -530,7 +564,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             {/* 1. Primary vs Secondary Access (only show available options for this console) */}
             {(hasPrimaryOption || hasSecondaryOption) && (
               <div className="space-y-2">
-                <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                <h3 className="text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-widest">
                   Select Access Type
                 </h3>
 
@@ -556,7 +590,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                               <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
                             )}
                           </div>
-                          <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-gray-900 whitespace-nowrap">
+                          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-gray-900 whitespace-nowrap">
                             Primary
                           </span>
                         </div>
@@ -572,9 +606,9 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                           <Info className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <span className="pl-5 lg:pl-0 text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
+                      <span className="pl-5 lg:pl-0 text-sm font-semibold text-gray-900 shrink-0 whitespace-nowrap">
                         ₹{primaryMonthlyPrice.toLocaleString('en-IN')}
-                        <span className="text-[10px] sm:text-xs font-semibold text-[#6B7280]">/month</span>
+                        <span className="text-[10px] sm:text-xs font-normal text-[#6B7280]">/month</span>
                       </span>
                     </div>
                   )}
@@ -600,7 +634,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                               <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
                             )}
                           </div>
-                          <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wide text-gray-900 whitespace-nowrap">
+                          <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wide text-gray-900 whitespace-nowrap">
                             Secondary
                           </span>
                         </div>
@@ -616,9 +650,9 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                           <Info className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <span className="pl-5 lg:pl-0 text-sm font-black text-gray-900 shrink-0 whitespace-nowrap">
+                      <span className="pl-5 lg:pl-0 text-sm font-semibold text-gray-900 shrink-0 whitespace-nowrap">
                         ₹{secondaryMonthlyPrice.toLocaleString('en-IN')}
-                        <span className="text-[10px] sm:text-xs font-semibold text-[#6B7280]">/month</span>
+                        <span className="text-[10px] sm:text-xs font-normal text-[#6B7280]">/month</span>
                       </span>
                     </div>
                   )}
@@ -629,12 +663,12 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             {/* 2. Duration Selection (1 Month, 2 Months, 3 Months Rent) */}
             {gameIsAvailable && activeMonthlyPrice > 0 && (
               <div className="space-y-1.5 sm:space-y-2.5">
-                <h3 className="text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-widest">
+                <h3 className="text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-widest">
                   Rent Duration
                 </h3>
                 <div className="grid grid-cols-3 gap-2">
                   {([1, 2, 3] as const).map((months) => {
-                    const priceForMonths = activeMonthlyPrice * months;
+                    const priceForMonths = getPriceForMonths(months);
                     const active = rentMonths === months;
                     return (
                       <button
@@ -647,10 +681,10 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                             : 'bg-[#FCFBF6] text-gray-900 border-[#E5E7EB] hover:border-[#D1D5DB]'
                         }`}
                       >
-                        <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider opacity-80">
+                        <div className="text-[9px] sm:text-[10px] font-medium uppercase tracking-wider opacity-80">
                           {months} Mo{months > 1 ? 's' : ''}
                         </div>
-                        <div className="text-xs sm:text-sm font-black mt-0.5">₹{priceForMonths}</div>
+                        <div className="text-xs sm:text-sm font-semibold mt-0.5">₹{priceForMonths}</div>
                       </button>
                     );
                   })}
@@ -664,15 +698,15 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                 <div className="flex justify-between items-end">
                   <div>
                     <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
-                      <h3 className="text-[10px] sm:text-xs font-black text-[#4B5563] uppercase tracking-widest">
+                      <h3 className="text-[10px] sm:text-xs font-semibold text-[#4B5563] uppercase tracking-widest">
                         {accessLabel} • {periodLabel}
                       </h3>
-                      <span className="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-widest border bg-blue-50 text-blue-600 border-blue-200">
+                      <span className="text-[9px] font-semibold px-2 py-0.5 rounded uppercase tracking-widest border bg-blue-50 text-blue-600 border-blue-200">
                         {selectedConsole}
                       </span>
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-4xl font-black text-gray-900">
+                      <span className="text-2xl sm:text-4xl font-bold text-gray-900">
                         ₹{totalRentPrice.toLocaleString('en-IN')}
                         {rentMonths === 1 && (
                           <span className="text-xs sm:text-base font-semibold text-[#6B7280] ml-0.5">
@@ -681,8 +715,8 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                         )}
                       </span>
                       {officialStorePrice && (
-                        <span className="text-[11px] sm:text-xs font-bold text-red-400 line-through">
-                          Store: {formatRupeeAmount(officialStorePrice)}
+                        <span className="text-[11px] sm:text-xs font-normal text-gray-400 line-through">
+                          Store price: {formatRupeeAmount(officialStorePrice)}
                         </span>
                       )}
                     </div>
@@ -694,7 +728,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                 <button
                   onClick={() => gameIsAvailable && !inCart && addToCart(rentGameToAdd, 'rent')}
                   disabled={inCart || !gameIsAvailable || activeMonthlyPrice <= 0}
-                  className={`w-full py-3 sm:py-4 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md sm:shadow-lg ${
+                  className={`w-full py-3 sm:py-4 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-semibold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md sm:shadow-lg ${
                     !gameIsAvailable || activeMonthlyPrice <= 0
                       ? 'bg-gray-200 text-gray-500 border border-transparent cursor-not-allowed shadow-inner'
                       : inCart
@@ -716,7 +750,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 sm:py-3.5 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md bg-[#25D366] hover:bg-[#128C7E] text-white"
+                  className="w-full py-3 sm:py-3.5 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-semibold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md bg-[#25D366] hover:bg-[#128C7E] text-white"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span className="sm:hidden">WhatsApp</span>
@@ -726,7 +760,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                 </a>
               </div>
 
-              <p className="hidden sm:block text-center text-[10px] text-[#9CA3AF] uppercase font-bold tracking-wider">
+              <p className="hidden sm:block text-center text-[10px] text-[#9CA3AF] uppercase font-medium tracking-wider">
                 Digital Delivery • Secure Access
               </p>
             </div>
@@ -736,13 +770,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
           <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 flex items-center sm:flex-col justify-center text-center gap-2 shadow-sm">
               <ShieldCheck className="w-4 h-4 sm:w-8 sm:h-8 text-green-500 shrink-0" />
-              <span className="text-[10px] font-black uppercase text-[#1F2937] tracking-wider">
+              <span className="text-[10px] font-semibold uppercase text-[#1F2937] tracking-wider">
                 Secure Delivery
               </span>
             </div>
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-xl sm:rounded-2xl p-2.5 sm:p-4 flex items-center sm:flex-col justify-center text-center gap-2 shadow-sm">
               <Star className="w-4 h-4 sm:w-8 sm:h-8 text-amber-500 shrink-0" />
-              <span className="text-[10px] font-black uppercase text-[#1F2937] tracking-wider">
+              <span className="text-[10px] font-semibold uppercase text-[#1F2937] tracking-wider">
                 Top Rated
               </span>
             </div>
@@ -756,7 +790,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             <button
               type="button"
               onClick={() => setMobileSectionTab('about')}
-              className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+              className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 mobileSectionTab === 'about' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
               }`}
             >
@@ -765,7 +799,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             <button
               type="button"
               onClick={() => setMobileSectionTab('gallery')}
-              className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+              className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 mobileSectionTab === 'gallery' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
               }`}
             >
@@ -774,7 +808,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             <button
               type="button"
               onClick={() => setMobileSectionTab('similar')}
-              className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+              className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
                 mobileSectionTab === 'similar' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
               }`}
             >
@@ -793,13 +827,13 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
             return (
               <div className={`${mobileSectionTab === 'gallery' ? 'block' : 'hidden lg:block'} space-y-2.5`}>
                 <div className="flex items-center justify-between px-1">
-                  <h2 className="text-sm lg:text-xl font-black text-gray-900 uppercase tracking-wider">
+                  <h2 className="text-sm lg:text-xl font-bold text-gray-900 uppercase tracking-wider">
                     Official Trailer
                   </h2>
                   <button
                     type="button"
                     onClick={() => setPlayingTrailerUrl(game.trailer!)}
-                    className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#0B2D5B] hover:underline cursor-pointer"
+                    className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-[#0B2D5B] hover:underline cursor-pointer"
                   >
                     Open Fullscreen ↗
                   </button>
@@ -857,7 +891,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
           {displayScreenshots && displayScreenshots.length > 0 && (
             <div className={`${mobileSectionTab === 'gallery' ? 'block' : 'hidden lg:block'} space-y-3`}>
               <div className="flex items-center justify-between px-1">
-                <h2 className="hidden lg:block text-xl font-black text-gray-900 uppercase tracking-wider">
+                <h2 className="hidden lg:block text-xl font-bold text-gray-900 uppercase tracking-wider">
                   Gallery
                 </h2>
                 {galleryCanScroll && (
@@ -929,7 +963,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
           <div
             className={`${mobileSectionTab === 'about' ? 'block' : 'hidden lg:block'} bg-[#FCFBF6] border border-[#E5E7EB] p-4 sm:p-8 rounded-2xl sm:rounded-3xl shadow-md sm:shadow-xl`}
           >
-            <h2 className="text-sm sm:text-xl font-black text-gray-900 uppercase tracking-wider mb-2.5 sm:mb-4 border-b border-[#E5E7EB] pb-2.5 sm:pb-4 flex items-center gap-2">
+            <h2 className="text-sm sm:text-xl font-bold text-gray-900 uppercase tracking-wider mb-2.5 sm:mb-4 border-b border-[#E5E7EB] pb-2.5 sm:pb-4 flex items-center gap-2">
               About This Game
             </h2>
             {(() => {
@@ -956,7 +990,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                     <button
                       type="button"
                       onClick={() => setIsAboutExpanded((prev) => !prev)}
-                      className="mt-3 sm:mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-900 transition-colors cursor-pointer"
+                      className="mt-3 sm:mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] sm:text-xs font-medium uppercase tracking-wider text-gray-900 transition-colors cursor-pointer"
                     >
                       <span>{isAboutExpanded ? 'Show Less' : 'Read More'}</span>
                       <ChevronDown
@@ -1000,19 +1034,19 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                     <PlatformTags platforms={sim.categories} tagColors={sim.tagColors} />
                   </div>
                   <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between">
-                    <h3 className="text-[11px] sm:text-xs font-bold text-[#1F2937] uppercase truncate">
+                    <h3 className="text-[11px] sm:text-xs font-medium text-[#1F2937] uppercase truncate">
                       {sim.title}
                     </h3>
                     <div className="mt-1.5 sm:mt-2 flex items-center justify-between">
                       <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
-                        <span className="text-xs sm:text-sm font-black text-gray-900">
+                        <span className="text-xs sm:text-sm font-semibold text-gray-900">
                           {formatRupeeAmount(sim.rentPrice || sim.price)}
                         </span>
                         <span className="text-[9px] sm:text-[10px] font-semibold text-[#6B7280]">
                           /month
                         </span>
                       </span>
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-600">
+                      <span className="text-[9px] sm:text-[10px] font-medium uppercase text-emerald-600">
                         View →
                       </span>
                     </div>
@@ -1082,7 +1116,7 @@ const VariantInfoModal = ({
         >
           <X className="w-5 h-5" />
         </button>
-        <h3 className="text-lg font-black text-gray-900 uppercase tracking-wider mb-4 border-b border-[#E5E7EB] pb-4 pr-6 leading-tight">
+        <h3 className="text-lg font-semibold text-gray-900 uppercase tracking-wider mb-4 border-b border-[#E5E7EB] pb-4 pr-6 leading-tight">
           {details.title}
         </h3>
         <ul className="space-y-3 mb-6">
@@ -1097,7 +1131,7 @@ const VariantInfoModal = ({
           ))}
         </ul>
         <div className="bg-[#F5F4EE] p-5 rounded-2xl border border-[#E5E7EB]/80 shadow-inner">
-          <p className="text-[11px] font-black text-red-400/90 uppercase tracking-widest flex items-center gap-1.5 mb-3 border-b border-[#E5E7EB]/50 pb-2">
+          <p className="text-[11px] font-semibold text-red-400/90 uppercase tracking-widest flex items-center gap-1.5 mb-3 border-b border-[#E5E7EB]/50 pb-2">
             Important
           </p>
           <ul className="space-y-1.5 text-[11px] sm:text-xs text-[#4B5563] list-disc pl-4 marker:text-[#9CA3AF]">

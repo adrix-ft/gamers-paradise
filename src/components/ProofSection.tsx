@@ -145,7 +145,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
             <MessageSquareHeart className="w-3.5 h-3.5 text-emerald-500" />
             <span>Reviews &amp; Proofs</span>
           </div>
-          <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wider">
+          <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-wider">
             Reviews &amp; Proofs
           </h1>
           <p className="hidden sm:block text-[#4B5563] text-xs sm:text-sm max-w-xl">
@@ -158,7 +158,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
           <button
             type="button"
             onClick={() => setMobileTab('reviews')}
-            className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
               mobileTab === 'reviews' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
             }`}
           >
@@ -167,7 +167,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
           <button
             type="button"
             onClick={() => setMobileTab('proofs')}
-            className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
               mobileTab === 'proofs' ? 'bg-gray-900 text-white shadow' : 'text-[#4B5563]'
             }`}
           >
@@ -176,7 +176,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
           <button
             type="button"
             onClick={() => setMobileTab('write')}
-            className={`py-2 px-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+            className={`py-2 px-2 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
               mobileTab === 'write'
                 ? 'bg-emerald-600 text-white shadow'
                 : 'text-emerald-700 bg-emerald-50'
@@ -196,7 +196,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
             className={`${mobileTab === 'write' ? 'block' : 'hidden lg:block'} lg:col-span-5 bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-md sm:shadow-lg space-y-3.5 sm:space-y-5`}
           >
             <div className="border-b border-[#E5E7EB] pb-2.5 sm:pb-4">
-              <h2 className="text-sm sm:text-lg font-black text-gray-900 uppercase tracking-wider">
+              <h2 className="text-sm sm:text-lg font-bold text-gray-900 uppercase tracking-wider">
                 Write a Review
               </h2>
               <p className="hidden sm:block text-xs text-[#4B5563] mt-1">
@@ -206,7 +206,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
 
             {/* Name */}
             <div>
-              <label className="block text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
+              <label className="block text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
                 Your Name
               </label>
               <input
@@ -221,7 +221,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
 
             {/* Star Rating (1 to 5) */}
             <div>
-              <label className="block text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
+              <label className="block text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
                 Give Stars ({rating} / 5)
               </label>
               <div className="flex items-center gap-1.5 sm:gap-2 bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl px-3 py-2 sm:px-4 sm:py-3">
@@ -262,7 +262,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
 
             {/* Review Text Box */}
             <div>
-              <label className="block text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
+              <label className="block text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
                 Your Review
               </label>
               <textarea
@@ -277,7 +277,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
 
             {/* Optional Photo Upload */}
             <div>
-              <label className="block text-[10px] sm:text-[11px] font-black text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
+              <label className="block text-[10px] sm:text-[11px] font-semibold text-[#4B5563] uppercase tracking-wider mb-1 sm:mb-1.5">
                 Upload Photo (Optional)
               </label>
 
@@ -325,7 +325,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 sm:py-3.5 px-5 rounded-xl sm:rounded-2xl bg-gray-900 hover:bg-gray-800 text-white font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-60"
+              className="w-full py-3 sm:py-3.5 px-5 rounded-xl sm:rounded-2xl bg-gray-900 hover:bg-gray-800 text-white font-semibold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-60"
             >
               <Send className="w-4 h-4" />
               <span>{submitting ? 'Submitting...' : 'Submit Review'}</span>
@@ -336,7 +336,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
           <div className={`${mobileTab === 'reviews' ? 'block' : 'hidden lg:block'} lg:col-span-7 space-y-3 sm:space-y-5`}>
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-3 shadow-sm">
               <div className="flex items-center gap-2.5 sm:gap-3">
-                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-black text-base sm:text-lg">
+                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-semibold text-base sm:text-lg">
                   {avgRating}
                 </div>
                 <div>
@@ -350,7 +350,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                   </p>
                 </div>
               </div>
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>All Reviews Viewable</span>
               </span>
@@ -363,7 +363,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
             ) : displayedReviews.length === 0 ? (
               <div className="bg-[#FCFBF6] border border-dashed border-[#D1D5DB] rounded-2xl p-8 text-center space-y-2">
                 <MessageSquareHeart className="w-8 h-8 text-gray-400 mx-auto" />
-                <h3 className="text-sm sm:text-base font-black text-gray-900 uppercase">No Reviews Yet</h3>
+                <h3 className="text-sm sm:text-base font-semibold text-gray-900 uppercase">No Reviews Yet</h3>
                 <p className="text-xs text-[#4B5563]">
                   Be the first to share your experience!
                 </p>
@@ -377,7 +377,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="text-xs sm:text-sm font-black text-gray-900 uppercase tracking-wide truncate">
+                        <h3 className="text-xs sm:text-sm font-semibold text-gray-900 uppercase tracking-wide truncate">
                           {rev.name}
                         </h3>
                         <p className="text-[10px] sm:text-[11px] text-[#6B7280] font-medium">
@@ -413,7 +413,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                         <img
                           src={rev.photoUrl}
                           alt={`Review photo by ${rev.name}`}
-                          className="w-20 h-20 sm:w-28 sm:h-28 object-cover rounded-xl border border-[#E5E7EB] group-hover:opacity-90 transition-opacity shadow-sm"
+                          className="w-24 sm:w-28 aspect-[3/4] object-cover rounded-xl border border-[#E5E7EB] group-hover:opacity-90 transition-opacity shadow-sm"
                         />
                       </div>
                     )}
@@ -432,7 +432,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Verified Game Delivery Proofs</span>
           </div>
-          <h2 className="text-2xl md:text-4xl font-black text-gray-900 uppercase tracking-wider">
+          <h2 className="text-2xl md:text-4xl font-bold text-gray-900 uppercase tracking-wider">
             WhatsApp Delivery Screenshots
           </h2>
           <p className="text-gray-600 text-xs sm:text-sm max-w-lg">
@@ -453,14 +453,14 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
           </div>
         ) : (
           <>
-            {/* Mobile Single Horizontal Swipe Row */}
+            {/* Mobile Single Horizontal Swipe Row (Portrait) */}
             <div className="lg:hidden px-3">
               <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 hide-scrollbar">
                 {proofs.map((url, index) => (
                   <div
                     key={`m-${index}`}
                     onClick={() => onSelectImage(url)}
-                    className="shrink-0 snap-start w-[240px] aspect-video bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow overflow-hidden cursor-pointer"
+                    className="shrink-0 snap-start w-[160px] sm:w-[190px] aspect-[9/16] bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow overflow-hidden cursor-pointer"
                   >
                     <img
                       src={url}
@@ -472,7 +472,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
               </div>
             </div>
 
-            {/* Desktop Double Marquee */}
+            {/* Desktop Double Marquee (Portrait) */}
             <div className="hidden lg:flex relative flex-col gap-6 w-full py-4 overflow-hidden">
               {/* Row 1: Moves Left */}
               <div className="flex gap-6 w-full group">
@@ -481,7 +481,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                     <div
                       key={`r1-${index}`}
                       onClick={() => onSelectImage(url)}
-                      className="relative shrink-0 w-[300px] sm:w-[350px] md:w-[420px] aspect-video bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
+                      className="relative shrink-0 w-[190px] md:w-[220px] aspect-[9/16] bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
                     >
                       <img
                         src={url}
@@ -499,7 +499,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                     <div
                       key={`r1-dup-${index}`}
                       onClick={() => onSelectImage(url)}
-                      className="relative shrink-0 w-[300px] sm:w-[350px] md:w-[420px] aspect-video bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
+                      className="relative shrink-0 w-[190px] md:w-[220px] aspect-[9/16] bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
                     >
                       <img
                         src={url}
@@ -518,7 +518,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                     <div
                       key={`r2-${index}`}
                       onClick={() => onSelectImage(url)}
-                      className="relative shrink-0 w-[300px] sm:w-[350px] md:w-[420px] aspect-video bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
+                      className="relative shrink-0 w-[190px] md:w-[220px] aspect-[9/16] bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
                     >
                       <img
                         src={url}
@@ -536,7 +536,7 @@ export default function ProofSection({ onSelectImage }: ProofSectionProps) {
                     <div
                       key={`r2-dup-${index}`}
                       onClick={() => onSelectImage(url)}
-                      className="relative shrink-0 w-[300px] sm:w-[350px] md:w-[420px] aspect-video bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
+                      className="relative shrink-0 w-[190px] md:w-[220px] aspect-[9/16] bg-[#F5F4EE] rounded-xl border border-[#E5E7EB] shadow-md overflow-hidden cursor-pointer transform transition-transform duration-300 hover:scale-[1.02] hover:shadow-xl"
                     >
                       <img
                         src={url}

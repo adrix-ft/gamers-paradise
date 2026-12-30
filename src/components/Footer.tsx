@@ -8,7 +8,7 @@ import { useStore } from '../context/StoreContext';
 export default function Footer() {
   const { setSelectedCategory, setShopOffersOnly, setShowAdminLogin } = useStore();
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<'discount' | 'privacy' | 'legal' | 'terms' | 'about' | null>(null);
+  const [activeModal, setActiveModal] = useState<'discount' | 'privacy' | 'legal' | 'terms' | 'about' | 'rental_rules' | 'lifetime_rules' | null>(null);
 
   const navigateTo = (category: string) => {
     if (category === 'Shop Games') {
@@ -72,6 +72,18 @@ export default function Footer() {
               <span className="text-gray-900 font-bold uppercase tracking-wider text-[10px] sm:text-[11px]">
                 Support
               </span>
+              <button
+                onClick={() => setActiveModal('rental_rules')}
+                className="text-left hover:text-gray-900 transition-colors bg-transparent border-none p-0 text-[#4B5563] cursor-pointer"
+              >
+                Rental Rules
+              </button>
+              <button
+                onClick={() => setActiveModal('lifetime_rules')}
+                className="text-left hover:text-gray-900 transition-colors bg-transparent border-none p-0 text-[#4B5563] cursor-pointer"
+              >
+                Lifetime Game Rules
+              </button>
               <button
                 onClick={() => setActiveModal('terms')}
                 className="text-left hover:text-gray-900 transition-colors bg-transparent border-none p-0 text-[#4B5563] cursor-pointer"

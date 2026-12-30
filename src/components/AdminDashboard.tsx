@@ -50,9 +50,17 @@ interface GameFormState {
   hasPS5: boolean;
   hasPS4: boolean;
   ps5Primary: string;
+  ps5Primary2m: string;
+  ps5Primary3m: string;
   ps5Secondary: string;
+  ps5Secondary2m: string;
+  ps5Secondary3m: string;
   ps4Primary: string;
+  ps4Primary2m: string;
+  ps4Primary3m: string;
   ps4Secondary: string;
+  ps4Secondary2m: string;
+  ps4Secondary3m: string;
   mrp: string;
   customCoverUrl: string;
   horizontalCoverUrl: string;
@@ -89,9 +97,17 @@ function gameToFormState(game?: Game): GameFormState {
       hasPS5: true,
       hasPS4: false,
       ps5Primary: '',
+      ps5Primary2m: '',
+      ps5Primary3m: '',
       ps5Secondary: '',
+      ps5Secondary2m: '',
+      ps5Secondary3m: '',
       ps4Primary: '',
+      ps4Primary2m: '',
+      ps4Primary3m: '',
       ps4Secondary: '',
+      ps4Secondary2m: '',
+      ps4Secondary3m: '',
       mrp: '',
       customCoverUrl: '',
       horizontalCoverUrl: '',
@@ -103,9 +119,17 @@ function gameToFormState(game?: Game): GameFormState {
   }
 
   const ps5Primary = getVariantPrice(game, 'PS5 Primary');
+  const ps5Primary2m = getVariantPrice(game, 'PS5 Primary 2M');
+  const ps5Primary3m = getVariantPrice(game, 'PS5 Primary 3M');
   const ps5Secondary = getVariantPrice(game, 'PS5 Secondary');
+  const ps5Secondary2m = getVariantPrice(game, 'PS5 Secondary 2M');
+  const ps5Secondary3m = getVariantPrice(game, 'PS5 Secondary 3M');
   const ps4Primary = getVariantPrice(game, 'PS4 Primary');
+  const ps4Primary2m = getVariantPrice(game, 'PS4 Primary 2M');
+  const ps4Primary3m = getVariantPrice(game, 'PS4 Primary 3M');
   const ps4Secondary = getVariantPrice(game, 'PS4 Secondary');
+  const ps4Secondary2m = getVariantPrice(game, 'PS4 Secondary 2M');
+  const ps4Secondary3m = getVariantPrice(game, 'PS4 Secondary 3M');
 
   const cats = (game.categories || []).map((c) => c.toUpperCase());
   const hasPS5 = cats.includes('PS5') || Boolean(ps5Primary || ps5Secondary);
@@ -118,9 +142,17 @@ function gameToFormState(game?: Game): GameFormState {
     hasPS5,
     hasPS4,
     ps5Primary,
+    ps5Primary2m,
+    ps5Primary3m,
     ps5Secondary,
+    ps5Secondary2m,
+    ps5Secondary3m,
     ps4Primary,
+    ps4Primary2m,
+    ps4Primary3m,
     ps4Secondary,
+    ps4Secondary2m,
+    ps4Secondary3m,
     mrp: stripDigits(game.officialStorePrice || game.originalPrice),
     customCoverUrl: game.customCoverUrl || '',
     horizontalCoverUrl: game.horizontalCoverUrl || '',
@@ -134,20 +166,31 @@ function gameToFormState(game?: Game): GameFormState {
 
 function formStateToGame(form: GameFormState): Game {
   const variants: Array<{ name: string; price: string }> = [];
-  if (form.hasPS5 && stripDigits(form.ps5Primary)) {
-    variants.push({ name: 'PS5 Primary', price: `${stripDigits(form.ps5Primary)}Rs` });
+  const pushVariant = (name: string, val: string) => {
+    const d = stripDigits(val);
+    if (d) variants.push({ name, price: `${d}Rs` });
+  };
+  if (form.hasPS5) {
+    pushVariant('PS5 Primary', form.ps5Primary);
+    pushVariant('PS5 Primary 2M', form.ps5Primary2m);
+    pushVariant('PS5 Primary 3M', form.ps5Primary3m);
+    pushVariant('PS5 Secondary', form.ps5Secondary);
+    pushVariant('PS5 Secondary 2M', form.ps5Secondary2m);
+    pushVariant('PS5 Secondary 3M', form.ps5Secondary3m);
   }
-  if (form.hasPS5 && stripDigits(form.ps5Secondary)) {
-    variants.push({ name: 'PS5 Secondary', price: `${stripDigits(form.ps5Secondary)}Rs` });
-  }
-  if (form.hasPS4 && stripDigits(form.ps4Primary)) {
-    variants.push({ name: 'PS4 Primary', price: `${stripDigits(form.ps4Primary)}Rs` });
-  }
-  if (form.hasPS4 && stripDigits(form.ps4Secondary)) {
-    variants.push({ name: 'PS4 Secondary', price: `${stripDigits(form.ps4Secondary)}Rs` });
+  if (form.hasPS4) {
+    pushVariant('PS4 Primary', form.ps4Primary);
+    pushVariant('PS4 Primary 2M', form.ps4Primary2m);
+    pushVariant('PS4 Primary 3M', form.ps4Primary3m);
+    pushVariant('PS4 Secondary', form.ps4Secondary);
+    pushVariant('PS4 Secondary 2M', form.ps4Secondary2m);
+    pushVariant('PS4 Secondary 3M', form.ps4Secondary3m);
   }
 
-  const numericPrices = variants.map((v) => parsePriceNum(v.price)).filter((n) => n > 0);
+  const numericPrices = variants
+    .filter((v) => !v.name.endsWith('2M') && !v.name.endsWith('3M'))
+    .map((v) => parsePriceNum(v.price))
+    .filter((n) => n > 0);
   const existingFallback = form.originalGame ? parsePriceNum(form.originalGame.price) : 0;
   const minPrice = numericPrices.length > 0 ? Math.min(...numericPrices) : existingFallback;
 
@@ -824,7 +867,7 @@ export default function AdminDashboard() {
           <div className="flex items-center gap-3 min-w-0">
             <BrandMark variant="badge" className="w-9 h-9 shrink-0 shadow-xs" />
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-black uppercase tracking-wider text-[#0B2D5B] truncate">
+              <h1 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#0B2D5B] truncate">
                 Gamers Paradise Admin
               </h1>
               <p className="hidden sm:block text-[11px] text-[#6B7280] font-medium truncate">
@@ -837,7 +880,7 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={() => handlePreviewStore()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#1F2937] text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[#1F2937] text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">View Store</span>
@@ -845,7 +888,7 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -874,7 +917,7 @@ export default function AdminDashboard() {
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-black ${
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
                         active ? 'bg-white/20 text-white' : 'bg-[#E5E7EB] text-[#374151]'
                       }`}
                     >
@@ -950,10 +993,10 @@ export default function AdminDashboard() {
                       : 'border-[#E5E7EB] hover:border-[#D1D5DB]'
                   }`}
                 >
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#6B7280]">
+                  <div className="text-[10px] font-medium uppercase tracking-widest text-[#6B7280]">
                     {kpi.label}
                   </div>
-                  <div className={`text-2xl font-black mt-1 ${kpi.accent}`}>{kpi.value}</div>
+                  <div className={`text-2xl font-bold mt-1 ${kpi.accent}`}>{kpi.value}</div>
                 </button>
               ))}
             </div>
@@ -1025,7 +1068,7 @@ export default function AdminDashboard() {
                     setViewAll((v) => !v);
                     setCurrentPage(1);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] font-bold uppercase tracking-wider text-[#374151] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] font-medium uppercase tracking-wider text-[#374151] cursor-pointer"
                 >
                   {viewAll ? <Layers className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
                   <span>{viewAll ? 'Pages' : 'View All'}</span>
@@ -1043,7 +1086,7 @@ export default function AdminDashboard() {
 
             {/* Games Table */}
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl overflow-hidden shadow-xs">
-              <div className="px-4 py-2.5 bg-[#F5F4EE] border-b border-[#E5E7EB] flex items-center justify-between text-[11px] font-bold text-[#6B7280] uppercase tracking-wider">
+              <div className="px-4 py-2.5 bg-[#F5F4EE] border-b border-[#E5E7EB] flex items-center justify-between text-[11px] font-medium text-[#6B7280] uppercase tracking-wider">
                 <span>
                   Showing {displayedGames.length} of {filteredGames.length} games
                 </span>
@@ -1102,12 +1145,12 @@ export default function AdminDashboard() {
                                 {game.title}
                               </h3>
                               {!hasCover && live && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold uppercase tracking-wider">
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-medium uppercase tracking-wider">
                                   No Cover
                                 </span>
                               )}
                               {game.genre && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-[#0B2D5B] border border-blue-200 font-bold uppercase tracking-wider">
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-[#0B2D5B] border border-blue-200 font-medium uppercase tracking-wider">
                                   {game.genre}
                                 </span>
                               )}
@@ -1154,7 +1197,7 @@ export default function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleAvailability(game)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
                                 live
                                   ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
                                   : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
@@ -1168,7 +1211,7 @@ export default function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleHero(game)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
                                 game.showInHero
                                   ? 'bg-amber-100 border-amber-300 text-amber-900'
                                   : 'bg-[#F5F4EE] border-[#E5E7EB] text-[#6B7280] hover:text-gray-900'
@@ -1254,7 +1297,7 @@ export default function AdminDashboard() {
           <div className="space-y-4">
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
               <div>
-                <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
                   Homepage Hero Carousel ({heroGames.length})
                 </h2>
                 <p className="text-xs text-[#6B7280] mt-0.5">
@@ -1294,7 +1337,7 @@ export default function AdminDashboard() {
                             {g.title}
                           </span>
                         </div>
-                        <span className="text-[10px] font-black uppercase text-emerald-700 shrink-0">
+                        <span className="text-[10px] font-semibold uppercase text-emerald-700 shrink-0">
                           + Add
                         </span>
                       </button>
@@ -1316,7 +1359,7 @@ export default function AdminDashboard() {
                     className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#F5F4EE]/60"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 text-center text-xs font-black text-[#6B7280]">
+                      <span className="w-6 text-center text-xs font-semibold text-[#6B7280]">
                         {idx + 1}
                       </span>
                       <img
@@ -1394,7 +1437,7 @@ export default function AdminDashboard() {
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-black uppercase tracking-wider text-gray-900 flex items-center gap-2">
+                  <h2 className="text-base font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
                     <Crown className="w-4 h-4 text-amber-500" />
                     PS Plus Extra &amp; Deluxe Pricing
                   </h2>
@@ -1438,7 +1481,7 @@ export default function AdminDashboard() {
                     { label: 'PS5 Primary', f3: 'ps5Primary3m', f12: 'ps5Primary12m' },
                     { label: 'PS5 Secondary', f3: 'ps5Secondary3m', f12: 'ps5Secondary12m' },
                     { label: 'PS4 Primary', f3: 'ps4Primary3m', f12: 'ps4Primary12m' },
-                    { label: 'Official Store', f3: 'storePrice3m', f12: 'storePrice12m', muted: true },
+                    { label: 'Store price', f3: 'storePrice3m', f12: 'storePrice12m', muted: true },
                   ];
 
                   return (
@@ -1446,7 +1489,7 @@ export default function AdminDashboard() {
                       key={tier.key}
                       className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-4"
                     >
-                      <h3 className="text-xs font-black uppercase tracking-wider text-[#0B2D5B] mb-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#0B2D5B] mb-3">
                         {tier.name}
                       </h3>
                       <table className="w-full text-xs">
@@ -1496,7 +1539,7 @@ export default function AdminDashboard() {
             {/* Other Subscriptions CRUD */}
             <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-5">
               <div>
-                <h2 className="text-base font-black uppercase tracking-wider text-gray-900 flex items-center gap-2">
+                <h2 className="text-base font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
                   <Repeat className="w-4 h-4 text-emerald-600" />
                   Other Subscriptions ({subscriptions.length})
                 </h2>
@@ -1506,7 +1549,7 @@ export default function AdminDashboard() {
               </div>
 
               <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-4 space-y-3">
-                <div className="text-xs font-black uppercase tracking-wider text-gray-900">
+                <div className="text-xs font-semibold uppercase tracking-wider text-gray-900">
                   {editingSubId ? 'Edit Subscription' : 'Add Subscription'}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1542,7 +1585,7 @@ export default function AdminDashboard() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                       Pricing Options
                     </span>
                     <button
@@ -1696,7 +1739,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setProofSubTab('reviews')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                className={`px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
                   proofSubTab === 'reviews'
                     ? 'bg-[#0B2D5B] text-white'
                     : 'text-[#4B5563] hover:bg-[#E5E7EB]/60'
@@ -1707,7 +1750,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setProofSubTab('proofs')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                className={`px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider cursor-pointer transition-colors ${
                   proofSubTab === 'proofs'
                     ? 'bg-[#0B2D5B] text-white'
                     : 'text-[#4B5563] hover:bg-[#E5E7EB]/60'
@@ -1720,7 +1763,7 @@ export default function AdminDashboard() {
             {proofSubTab === 'reviews' && (
               <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
                 <div>
-                  <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                  <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
                     Visitor Reviews ({reviews.length})
                   </h2>
                   <p className="text-xs text-[#6B7280] mt-0.5">
@@ -1798,7 +1841,7 @@ export default function AdminDashboard() {
               <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                    <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
                       Our Delivery Proof Photos ({proofs.length})
                     </h2>
                     <p className="text-xs text-[#6B7280] mt-0.5">
@@ -1867,7 +1910,7 @@ export default function AdminDashboard() {
           <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-black uppercase tracking-wider text-gray-900 flex items-center gap-2">
+                <h2 className="text-base font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
                   <Database className="w-4 h-4 text-[#0B2D5B]" />
                   Rent Tracker
                 </h2>
@@ -1894,7 +1937,7 @@ export default function AdminDashboard() {
                   key={f}
                   type="button"
                   onClick={() => setRentFilter(f)}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider border cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-medium uppercase tracking-wider border cursor-pointer ${
                     rentFilter === f
                       ? 'bg-[#0B2D5B] text-white border-[#0B2D5B]'
                       : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB]'
@@ -1932,7 +1975,7 @@ export default function AdminDashboard() {
                           </span>
                           <span className="text-xs text-[#6B7280]">{rent.mobileNumber}</span>
                           <span
-                            className={`text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider ${
+                            className={`text-[9px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
                               isDone
                                 ? 'bg-gray-200 text-gray-700'
                                 : isOver
@@ -2020,7 +2063,7 @@ export default function AdminDashboard() {
               className="relative z-10 w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl shadow-2xl"
             >
               <div className="sticky top-0 z-10 bg-[#FCFBF6] border-b border-[#E5E7EB] px-5 py-4 flex items-center justify-between">
-                <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
                   {editingTitle ? 'Edit Game' : 'Add New Game'}
                 </h2>
                 <button
@@ -2050,7 +2093,7 @@ export default function AdminDashboard() {
                     )}
                   </div>
 
-                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] font-bold uppercase tracking-wider text-gray-900 cursor-pointer">
+                  <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F4EE] hover:bg-[#E5E7EB] border border-[#E5E7EB] text-[11px] font-medium uppercase tracking-wider text-gray-900 cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{isUploadingCover ? 'Uploading...' : 'Upload Cover'}</span>
                     <input
@@ -2067,7 +2110,7 @@ export default function AdminDashboard() {
                   </label>
 
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                       Cover URL
                     </label>
                     <input
@@ -2080,7 +2123,7 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                       Wide Hero Banner URL
                     </label>
                     <input
@@ -2099,7 +2142,7 @@ export default function AdminDashboard() {
                 <div className="md:col-span-2 space-y-4">
                   {/* Title + Steam Auto-Fill */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                       Game Title
                     </label>
                     <div className="flex gap-2">
@@ -2123,7 +2166,7 @@ export default function AdminDashboard() {
                     </div>
                     {steamResults.length > 0 && (
                       <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-1.5 max-h-44 overflow-y-auto space-y-1">
-                        <div className="flex justify-between items-center px-2 py-0.5 text-[10px] font-bold uppercase text-[#6B7280]">
+                        <div className="flex justify-between items-center px-2 py-0.5 text-[10px] font-medium uppercase text-[#6B7280]">
                           <span>Pick match to fill cover &amp; details</span>
                           <button
                             type="button"
@@ -2202,95 +2245,96 @@ export default function AdminDashboard() {
                     </button>
                   </div>
 
-                  {/* Exact Monthly Rental Pricing (Matches Excel) */}
+                  {/* Rental Pricing (1M, optional 2M & 3M) */}
                   <div className="bg-[#F5F4EE] border border-[#E5E7EB] rounded-xl p-4 space-y-3">
-                    <div className="text-[10px] font-black uppercase tracking-widest text-[#0B2D5B]">
-                      Monthly Rental Pricing (₹ / Month) — leave blank if not offered
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      {formData.hasPS5 && (
-                        <>
-                          <div>
-                            <label className="block text-[10px] font-bold uppercase text-[#6B7280] mb-1">
-                              PS5 Primary (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData.ps5Primary}
-                              onChange={(e) => setFormData({ ...formData, ps5Primary: e.target.value })}
-                              placeholder="e.g. 500"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold uppercase text-[#6B7280] mb-1">
-                              PS5 Secondary (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData.ps5Secondary}
-                              onChange={(e) =>
-                                setFormData({ ...formData, ps5Secondary: e.target.value })
-                              }
-                              placeholder="e.g. 400"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
-                        </>
-                      )}
-                      {formData.hasPS4 && (
-                        <>
-                          <div>
-                            <label className="block text-[10px] font-bold uppercase text-[#6B7280] mb-1">
-                              PS4 Primary (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData.ps4Primary}
-                              onChange={(e) => setFormData({ ...formData, ps4Primary: e.target.value })}
-                              placeholder="e.g. 300"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold uppercase text-[#6B7280] mb-1">
-                              PS4 Secondary (₹)
-                            </label>
-                            <input
-                              type="number"
-                              min="0"
-                              value={formData.ps4Secondary}
-                              onChange={(e) =>
-                                setFormData({ ...formData, ps4Secondary: e.target.value })
-                              }
-                              placeholder="e.g. 250"
-                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                            />
-                          </div>
-                        </>
-                      )}
-                      <div className="col-span-2">
-                        <label className="block text-[10px] font-bold uppercase text-[#6B7280] mb-1">
-                          Official Store MRP (₹ — crossed-out reference price)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={formData.mrp}
-                          onChange={(e) => setFormData({ ...formData, mrp: e.target.value })}
-                          placeholder="e.g. 3999"
-                          className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
-                        />
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-widest text-[#0B2D5B]">
+                        Rental Pricing (₹) — 1 Month, 2 Months &amp; 3 Months
                       </div>
+                      <p className="text-[10px] text-[#6B7280] mt-0.5">
+                        Leave 2M or 3M blank to auto-calculate from the 1-month price (×2 / ×3).
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {(
+                        [
+                          formData.hasPS5 ? { label: 'PS5 Primary', f1: 'ps5Primary', f2: 'ps5Primary2m', f3: 'ps5Primary3m' } : null,
+                          formData.hasPS5 ? { label: 'PS5 Secondary', f1: 'ps5Secondary', f2: 'ps5Secondary2m', f3: 'ps5Secondary3m' } : null,
+                          formData.hasPS4 ? { label: 'PS4 Primary', f1: 'ps4Primary', f2: 'ps4Primary2m', f3: 'ps4Primary3m' } : null,
+                          formData.hasPS4 ? { label: 'PS4 Secondary', f1: 'ps4Secondary', f2: 'ps4Secondary2m', f3: 'ps4Secondary3m' } : null,
+                        ].filter(Boolean) as Array<{
+                          label: string;
+                          f1: keyof GameFormState;
+                          f2: keyof GameFormState;
+                          f3: keyof GameFormState;
+                        }>
+                      ).map((row) => (
+                        <div key={row.label} className="grid grid-cols-4 gap-2 items-end">
+                          <div className="text-[11px] font-bold text-gray-900 pb-2 truncate">
+                            {row.label}
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
+                              1 Mo (₹)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={formData[row.f1] as string}
+                              onChange={(e) => setFormData({ ...formData, [row.f1]: e.target.value })}
+                              placeholder="1M"
+                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
+                              2 Mos (₹)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={formData[row.f2] as string}
+                              onChange={(e) => setFormData({ ...formData, [row.f2]: e.target.value })}
+                              placeholder="Auto"
+                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[9px] font-medium uppercase text-[#6B7280] mb-0.5">
+                              3 Mos (₹)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={formData[row.f3] as string}
+                              onChange={(e) => setFormData({ ...formData, [row.f3]: e.target.value })}
+                              placeholder="Auto"
+                              className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-2 py-1.5 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="pt-1 border-t border-[#E5E7EB]">
+                      <label className="block text-[10px] font-medium uppercase text-[#6B7280] mb-1">
+                        Store price (₹ — crossed-out reference price)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.mrp}
+                        onChange={(e) => setFormData({ ...formData, mrp: e.target.value })}
+                        placeholder="e.g. 3999"
+                        className="w-full bg-[#FCFBF6] border border-[#E5E7EB] rounded-lg px-3 py-2 text-sm font-bold text-gray-900 focus:outline-none focus:border-[#0B2D5B]"
+                      />
                     </div>
                   </div>
 
                   {/* Genre Selector (Multi-pick pills + Custom input) */}
                   <div className="space-y-2">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                       Genre (pick one or more, or type custom separated by commas)
                     </label>
                     <input
@@ -2316,7 +2360,7 @@ export default function AdminDashboard() {
                                 : [...current, g];
                               setFormData({ ...formData, genre: next.join(', ') });
                             }}
-                            className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-lg border text-[10px] font-medium uppercase tracking-wider transition-colors cursor-pointer ${
                               selected
                                 ? 'bg-[#0B2D5B] text-white border-[#0B2D5B]'
                                 : 'bg-[#FCFBF6] text-[#4B5563] border-[#E5E7EB] hover:border-[#0B2D5B]/50 hover:text-gray-900'
@@ -2331,7 +2375,7 @@ export default function AdminDashboard() {
 
                   {/* Trailer URL */}
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280] mb-1">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280] mb-1">
                       Trailer URL (optional)
                     </label>
                     <input
@@ -2345,7 +2389,7 @@ export default function AdminDashboard() {
 
                   {/* Description */}
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B7280] mb-1">
+                    <label className="block text-[10px] font-medium uppercase tracking-wider text-[#6B7280] mb-1">
                       About This Game
                     </label>
                     <textarea
@@ -2360,7 +2404,7 @@ export default function AdminDashboard() {
                   {/* Screenshots */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                      <label className="text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                         Gallery Screenshots ({formData.screenshots.length})
                       </label>
                       <button
@@ -2443,7 +2487,7 @@ export default function AdminDashboard() {
               className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl p-5 shadow-2xl space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-black uppercase tracking-wider text-gray-900">
+                <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
                   New Rent Record
                 </h2>
                 <button
@@ -2494,7 +2538,7 @@ export default function AdminDashboard() {
 
                 <div className="space-y-2 pt-2 border-t border-[#E5E7EB]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-[#6B7280]">
                       Rented Games
                     </span>
                     <button

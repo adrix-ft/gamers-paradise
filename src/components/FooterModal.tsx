@@ -1,7 +1,7 @@
 import { X, ShieldCheck, Copyright, AlertTriangle, FileText, Info } from 'lucide-react';
 
 interface FooterModalProps {
-  type: 'discount' | 'privacy' | 'legal' | 'terms' | 'about' | null;
+  type: 'discount' | 'privacy' | 'legal' | 'terms' | 'about' | 'rental_rules' | 'lifetime_rules' | null;
   onClose: () => void;
 }
 
@@ -10,6 +10,86 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
 
   const getContent = () => {
     switch (type) {
+      case 'rental_rules':
+        return {
+          title: 'Important Rules for Games Rent',
+          icon: AlertTriangle,
+          content: (
+            <div className="space-y-3 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
+              <div className="bg-[#F5F4EE] p-4 rounded-xl border border-[#E5E7EB] space-y-2.5">
+                <p className="text-gray-900 font-semibold">
+                  If you have taken a <strong>Primary Account</strong>, you must inform us when your rental period ends whether you want to <strong>extend</strong> or <strong>remove access</strong>.
+                </p>
+                <p>
+                  <strong className="text-gray-900">Proper deletion video required:</strong> You are also required to share a proper deletion video (instructions will be provided).
+                </p>
+                <p className="text-red-700 font-bold">
+                  DO NOT delete the account without informing us.
+                </p>
+              </div>
+
+              <ul className="space-y-2.5 bg-[#FCFBF6] p-4 rounded-xl border border-[#E5E7EB]">
+                <li>
+                  <strong className="text-gray-900">Offline &amp; Online Games:</strong> Do not take offline and online games together. Inform us to return all online game accounts before taking offline games.
+                </li>
+                <li>
+                  <strong className="text-gray-900">Last-Day Return:</strong> If you are not extending, you must contact us and remove access on the last day.
+                </li>
+                <li>
+                  <strong className="text-gray-900">Traveling or selling your console?</strong> Inform us to remove access beforehand.
+                </li>
+                <li>
+                  <strong className="text-gray-900">Compliance Notice:</strong> Any delay, misuse, or no-communication will result in discontinuation of getting further games in future.
+                </li>
+              </ul>
+            </div>
+          ),
+        };
+
+      case 'lifetime_rules':
+        return {
+          title: 'Important Rules for Lifetime Games',
+          icon: ShieldCheck,
+          content: (
+            <div className="space-y-3 text-xs sm:text-sm text-[#4B5563] leading-relaxed">
+              <p className="text-gray-900 font-semibold">
+                Please review these quick guidelines before getting started:
+              </p>
+
+              <div className="space-y-2.5">
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">No Account Changes</h4>
+                  <p className="text-xs">Do not modify anything on the account (email, PSN ID name, or any other account details).</p>
+                </div>
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">Console Resets</h4>
+                  <p className="text-xs">Avoid resetting your console unnecessarily. If you plan to reset it, please inform us first.</p>
+                </div>
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">Platform Pricing</h4>
+                  <p className="text-xs">PS4 and PS5 game prices are different.</p>
+                </div>
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">Sony PlayStation Terms of Service</h4>
+                  <p className="text-xs">All games are subject to Sony PlayStation’s Terms of Service and usage policies. Any policy changes or violations may impact future account access or game availability. Gamers Paradise is not responsible for any such changes or their consequences.</p>
+                </div>
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">Upgrading from PS4 to PS5</h4>
+                  <p className="text-xs">If you upgrade to a PS5, you will need to purchase the PS5 version separately. However, you can recover part of the cost by selling the game along with your PS4 console and adding that value toward your upgrade.</p>
+                </div>
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">Support for Next-Gen Consoles</h4>
+                  <p className="text-xs">It may or may not be available depending on terms of usage set by Sony in future.</p>
+                </div>
+                <div className="bg-[#F5F4EE] p-3.5 rounded-xl border border-[#E5E7EB]">
+                  <h4 className="text-gray-900 font-bold text-xs uppercase tracking-wider mb-1">No Returns or Exchanges</h4>
+                  <p className="text-xs">Game exchanges and returns are not available. However, if you sell the game or want to gift it to someone else, our team will gladly help facilitate the transfer.</p>
+                </div>
+              </div>
+            </div>
+          ),
+        };
+
       case 'terms':
         return {
           title: 'Terms & Conditions',
@@ -138,7 +218,7 @@ export default function FooterModal({ type, onClose }: FooterModalProps) {
             <div className="p-2 rounded-lg bg-[#E5E7EB]/50 border border-[#D1D5DB]/30 text-[#1F2937]">
               <IconComponent className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-black tracking-wider uppercase">{currentModal.title}</h3>
+            <h3 className="text-base font-semibold tracking-wider uppercase">{currentModal.title}</h3>
           </div>
           <button
             onClick={onClose}

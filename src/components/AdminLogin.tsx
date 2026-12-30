@@ -64,7 +64,7 @@ export default function AdminLogin() {
           
           <div className="flex flex-col items-center mb-6">
             <BrandLogo layout="stacked" size="md" showSubtitle className="mb-3" />
-            <h2 className="text-xl font-black tracking-wider text-[#1F2937] uppercase text-center">
+            <h2 className="text-xl font-bold tracking-wider text-[#1F2937] uppercase text-center">
               Admin Access
             </h2>
           </div>
@@ -100,7 +100,7 @@ export default function AdminLogin() {
             </div>
             <button 
               type="submit"
-              className="w-full bg-gray-900 hover:bg-[#0B2D5B] text-white px-4 py-4 rounded-xl font-black uppercase tracking-widest text-sm transition-colors mt-2 shadow-lg cursor-pointer"
+              className="w-full bg-gray-900 hover:bg-[#0B2D5B] text-white px-4 py-4 rounded-xl font-semibold uppercase tracking-widest text-sm transition-colors mt-2 shadow-lg cursor-pointer"
             >
               Secure Login
             </button>

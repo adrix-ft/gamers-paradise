@@ -153,13 +153,13 @@ export default function Hero() {
               className="flex flex-col h-full justify-between"
             >
               <div className="sm:min-h-[180px] flex flex-col justify-start">
-                <div className="hidden sm:inline-block px-3 py-1 mb-3 rounded-full bg-[#E5E7EB]/60 border border-[#D1D5DB]/40 text-[#1F2937] text-[10px] font-bold tracking-widest uppercase self-start shadow-sm shrink-0">
+                <div className="hidden sm:inline-block px-3 py-1 mb-3 rounded-full bg-[#E5E7EB]/60 border border-[#D1D5DB]/40 text-[#1F2937] text-[10px] font-medium tracking-widest uppercase self-start shadow-sm shrink-0">
                   {activeGame.onSale ? 'Trending Now' : 'Featured'}
                 </div>
-                <h2 className="text-base sm:text-2xl font-black text-gray-900 uppercase tracking-wide sm:tracking-wider mb-1 sm:drop-shadow-md line-clamp-1">
+                <h2 className="text-base sm:text-2xl font-bold text-gray-900 uppercase tracking-wide sm:tracking-wider mb-1 sm:drop-shadow-md line-clamp-1">
                   {activeGame.title}
                 </h2>
-                <p className="hidden sm:block text-[#4B5563] text-[10px] font-extrabold tracking-widest uppercase mb-2 shrink-0">
+                <p className="hidden sm:block text-[#4B5563] text-[10px] font-semibold tracking-widest uppercase mb-2 shrink-0">
                   EXPERIENCE THE JOURNEY
                 </p>
                 <p className="hidden sm:line-clamp-3 text-[#4B5563] text-xs sm:text-sm leading-relaxed">
@@ -179,12 +179,12 @@ export default function Hero() {
                   return (
                     <div className="flex items-baseline gap-1.5 sm:gap-2 sm:mb-4 shrink-0 flex-wrap">
                       {displayOriginalPrice && (
-                        <span className="text-[10px] sm:text-xs font-bold text-red-400 line-through decoration-red-400/50">
+                        <span className="text-[10px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-400/70">
                           {formatRupeeAmount(displayOriginalPrice)}
                         </span>
                       )}
                       <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
-                        <span className="text-lg sm:text-3xl font-black text-gray-900">
+                        <span className="text-lg sm:text-3xl font-bold text-gray-900">
                           {formatRupeeAmount(displayPrice)}
                         </span>
                         <span className="text-[10px] sm:text-sm font-semibold text-[#6B7280]">

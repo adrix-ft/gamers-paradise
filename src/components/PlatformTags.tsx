@@ -34,7 +34,7 @@ export default function PlatformTags({ platforms, tagColors, className }: { plat
               <path d="M12.302 13.18v-2.387c0-.486.227-.834.712-.834h2.99c.017 0 .035-.018.035-.036v-.475c0-.004 0-.008-.003-.012h-3.66c-.792.1-1.18.653-1.18 1.357v2.386c0 .482-.233.831-.71.831H7.332c-.018 0-.036.012-.036.036v.475c0 .02.01.035.023.04h3.584c.933-.025 1.393-.62 1.393-1.385zM.024 14.564h1.05a.042.042 0 00.025-.04v-1.52c0-.487.275-.823.676-.823h4.323c.974 0 1.445-.6 1.445-1.384 0-.705-.386-1.257-1.18-1.357H.006c0 .003-.006.005-.006.01v.475c0 .024.013.036.037.036h5.697c.484 0 .712.35.712.833 0 .484-.227.836-.712.836H1.226c-.7 0-1.226.592-1.226 1.373v1.519c0 .02.01.036.028.04zm15.998-.55h5.738c.017 0 .03.012.03.024v.483c0 .024.017.036.035.036h1.035c.018 0 .036-.01.036-.036v-.475c0-.018.02-.036.04-.036h1.028c.024 0 .036-.018.036-.036v-.484c0-.018-.01-.036-.035-.036h-1.03c-.02 0-.037-.017-.037-.035V9.96c0-.283-.104-.463-.28-.523h-.3a1.153 1.153 0 00-.303.132l-6.18 3.815c-.24.15-.323.318-.263.445.048.104.185.182.454.182zm.895-.637l4.79-2.961c.03-.024.09-.018.09.048v2.961c0 .018-.016.036-.034.036h-4.817c-.04 0-.06-.012-.065-.024-.006-.024.005-.042.036-.06z"/>
             </svg>
           ) : (
-            <span className="text-[7.5px] md:text-[8px] font-black tracking-wider">PS</span>
+            <span className="text-[7.5px] md:text-[8px] font-semibold tracking-wider">PS</span>
           )}
         </span>
       )}
@@ -44,13 +44,13 @@ export default function PlatformTags({ platforms, tagColors, className }: { plat
             <svg viewBox="0 0 24 24" className="h-[8px] md:h-[9px] w-auto fill-current" xmlns="http://www.w3.org/2000/svg">
               <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/>
             </svg>
-            <span className="font-black tracking-widest text-[7.5px] md:text-[8px]">STEAM</span>
+            <span className="font-semibold tracking-widest text-[7.5px] md:text-[8px]">STEAM</span>
           </div>
         </span>
       )}
       {isXbox && (
         <span className="bg-green-600 text-white px-1.5 py-0.5 md:px-2 md:py-1 rounded-sm shadow-md flex items-center justify-center">
-          <span className="text-[7.5px] md:text-[8px] font-black tracking-wider">XBOX</span>
+          <span className="text-[7.5px] md:text-[8px] font-semibold tracking-wider">XBOX</span>
         </span>
       )}
       </div>
@@ -65,7 +65,7 @@ export default function PlatformTags({ platforms, tagColors, className }: { plat
             
             return (
               <span key={idx} 
-                className={`font-black text-[9px] md:text-[10px] uppercase tracking-widest border-[1.5px] rounded-full px-2.5 py-0.5 backdrop-blur-sm ${hasCustomColor ? 'bg-white' : 'bg-cyan-50 text-cyan-700 border-cyan-300 shadow-sm'}`}
+                className={`font-semibold text-[9px] md:text-[10px] uppercase tracking-widest border-[1.5px] rounded-full px-2.5 py-0.5 backdrop-blur-sm ${hasCustomColor ? 'bg-white' : 'bg-cyan-50 text-cyan-700 border-cyan-300 shadow-sm'}`}
                 style={hasCustomColor ? { 
                   color: customColor, 
                   borderColor: customColor,

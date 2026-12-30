@@ -132,7 +132,7 @@ export default function CartDrawer() {
             className="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-[#F5F4EE] border-l border-[#E5E7EB] z-[70] flex flex-col shadow-2xl"
           >
             <div className="p-6 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F5F4EE]">
-              <h2 className="text-xl font-black tracking-widest text-[#1F2937]">CART</h2>
+              <h2 className="text-xl font-bold tracking-widest text-[#1F2937]">CART</h2>
               <button 
                 onClick={() => !isSubmitting && setIsCartOpen(false)} 
                 disabled={isSubmitting}
@@ -168,7 +168,7 @@ export default function CartDrawer() {
                         
                         <div className="flex-1 z-10 min-w-0 pr-1">
                           <h3 className="text-sm font-bold text-[#1F2937] leading-snug">
-                            {item.title} {item.purchaseType === 'rent' && <span className="text-amber-700 text-[10px] ml-1 uppercase font-extrabold">(Rent: {item.rentPeriod || 'Limited'})</span>}
+                            {item.title} {item.purchaseType === 'rent' && <span className="text-amber-700 text-[10px] ml-1 uppercase font-semibold">(Rent: {item.rentPeriod || 'Limited'})</span>}
                           </h3>
                           
                           {platforms.length > 0 && (
@@ -183,9 +183,9 @@ export default function CartDrawer() {
 
                           <div className="flex items-center gap-1.5 mt-1">
                             {item.onSale && item.originalPrice && item.purchaseType !== 'rent' && (
-                              <span className="text-xs font-bold text-red-600 line-through decoration-red-400/70">{item.originalPrice}</span>
+                              <span className="text-xs font-normal text-gray-400 line-through decoration-gray-400/70">{item.originalPrice}</span>
                             )}
-                            <p className="text-gray-900 text-xs font-black">
+                            <p className="text-gray-900 text-xs font-semibold">
                               {item.purchaseType === 'rent' ? (item.rentPrice || item.price) : item.price}
                             </p>
                           </div>
@@ -211,7 +211,7 @@ export default function CartDrawer() {
             {cart.length > 0 && (
               <div className="p-6 border-t border-[#E5E7EB] bg-[#F5F4EE] space-y-4">
                 <div className="space-y-3 bg-[#FCFBF6] p-3.5 rounded-xl border border-[#D1D5DB]">
-                  <p className="text-[11px] font-black text-[#1F2937] uppercase tracking-wider">Customer Details</p>
+                  <p className="text-[11px] font-semibold text-[#1F2937] uppercase tracking-wider">Customer Details</p>
                   
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B7280]" />
@@ -248,7 +248,7 @@ export default function CartDrawer() {
                     <span>Subtotal</span>
                     <div className="flex gap-2">
                        {totalSavings > 0 && (
-                         <span className="text-red-400 line-through">{totalOriginal}Rs</span>
+                         <span className="text-gray-400 line-through">{totalOriginal}Rs</span>
                        )}
                        <span>{total}Rs</span>
                     </div>
@@ -259,7 +259,7 @@ export default function CartDrawer() {
                       <span>- {totalSavings}Rs</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-[#1F2937] text-base font-black tracking-wide pt-1 border-t border-[#E5E7EB]/50">
+                  <div className="flex justify-between text-[#1F2937] text-base font-semibold tracking-wide pt-1 border-t border-[#E5E7EB]/50">
                     <span>TOTAL</span>
                     <span>{total}Rs</span>
                   </div>
@@ -276,7 +276,7 @@ export default function CartDrawer() {
                   <button 
                     onClick={handleCheckout}
                     disabled={isSubmitting}
-                    className="flex-1 flex items-center justify-center gap-2 bg-gray-900 hover:bg-[#0B2D5B] text-white py-3.5 rounded-xl font-black tracking-widest text-xs uppercase transition-all shadow-md disabled:opacity-50 cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-2 bg-gray-900 hover:bg-[#0B2D5B] text-white py-3.5 rounded-xl font-semibold tracking-widest text-xs uppercase transition-all shadow-md disabled:opacity-50 cursor-pointer"
                   >
                     {isSubmitting ? (
                       <>

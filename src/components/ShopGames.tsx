@@ -142,7 +142,7 @@ export default function ShopGames() {
       {/* Compact Header & Live Sheet Link */}
       <div className="bg-[#FCFBF6] border border-[#E5E7EB] rounded-2xl sm:rounded-3xl p-3.5 sm:p-7 shadow-sm flex items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
-          <h1 className="text-lg sm:text-3xl md:text-4xl font-black text-gray-900 uppercase tracking-wide sm:tracking-wider flex items-center gap-2 sm:gap-3">
+          <h1 className="text-lg sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-wide sm:tracking-wider flex items-center gap-2 sm:gap-3">
             <Gamepad2 className="w-5 h-5 sm:w-7 sm:h-7 text-[#0B2D5B] shrink-0" />
             <span className="truncate">Shop Games</span>
           </h1>
@@ -192,7 +192,7 @@ export default function ShopGames() {
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Filter</span>
               {activeFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-black">
+                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-semibold">
                   {activeFilterCount}
                 </span>
               )}
@@ -218,7 +218,7 @@ export default function ShopGames() {
                   value={genreFilter}
                   onChange={(e) => setGenreFilter(e.target.value)}
                   aria-label="Filter by genre"
-                  className="bg-transparent text-[11px] sm:text-xs font-bold text-gray-900 uppercase tracking-wider focus:outline-none cursor-pointer w-full sm:w-auto max-w-[170px] truncate"
+                  className="bg-transparent text-[11px] sm:text-xs font-medium text-gray-900 uppercase tracking-wider focus:outline-none cursor-pointer w-full sm:w-auto max-w-[170px] truncate"
                 >
                   <option value="all">All Genres</option>
                   {availableGenres.map((genre) => (
@@ -237,7 +237,7 @@ export default function ShopGames() {
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
                   aria-label="Sort games"
-                  className="bg-transparent text-[11px] sm:text-xs font-bold text-gray-900 uppercase tracking-wider focus:outline-none cursor-pointer"
+                  className="bg-transparent text-[11px] sm:text-xs font-medium text-gray-900 uppercase tracking-wider focus:outline-none cursor-pointer"
                 >
                   <option value="az">A - Z</option>
                   <option value="za">Z - A</option>
@@ -250,7 +250,7 @@ export default function ShopGames() {
 
             <button
               onClick={() => setShopOffersOnly(!shopOffersOnly)}
-              className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+              className={`md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-medium uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
                 shopOffersOnly
                   ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                   : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB]'
@@ -269,7 +269,7 @@ export default function ShopGames() {
           } md:flex flex-col lg:flex-row gap-3 sm:gap-4 pt-3 border-t border-[#E5E7EB]/80 justify-between`}
         >
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar pb-0.5">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
               <SlidersHorizontal className="w-3.5 h-3.5" /> Platform:
             </span>
             {[
@@ -280,7 +280,7 @@ export default function ShopGames() {
               <button
                 key={opt.id}
                 onClick={() => setPlatformChoice(opt.id as PlatformChoice)}
-                className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-medium uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
                   platformChoice === opt.id
                     ? 'bg-gray-900 text-white border-gray-900 shadow-sm'
                     : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
@@ -292,7 +292,7 @@ export default function ShopGames() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar pb-0.5">
-            <span className="hidden sm:inline text-[11px] font-black uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
+            <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-widest text-[#4B5563] mr-1 shrink-0">
               Price:
             </span>
             {[
@@ -304,7 +304,7 @@ export default function ShopGames() {
               <button
                 key={opt.id}
                 onClick={() => setPriceFilter(opt.id as PriceFilter)}
-                className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+                className={`px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-medium uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
                   priceFilter === opt.id
                     ? 'bg-gray-900 text-white border-gray-900 shadow-sm'
                     : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
@@ -327,7 +327,7 @@ export default function ShopGames() {
       </div>
 
       {/* Results Count */}
-      <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#4B5563]">
+      <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium uppercase tracking-wider text-[#4B5563]">
         <span>
           Showing {displayedGames.length} of {filteredAndSorted.length} Games
           {selectedLetter !== 'ALL' ? ` • Letter "${selectedLetter}"` : ''}
@@ -359,7 +359,7 @@ export default function ShopGames() {
       {displayedGames.length === 0 ? (
         <div className="bg-[#FCFBF6] border border-dashed border-[#D1D5DB] rounded-2xl p-8 sm:p-12 text-center space-y-3">
           <Gamepad2 className="w-8 h-8 sm:w-10 sm:h-10 text-gray-400 mx-auto" />
-          <h3 className="text-base sm:text-lg font-black text-gray-900 uppercase tracking-wider">
+          <h3 className="text-base sm:text-lg font-semibold text-gray-900 uppercase tracking-wider">
             No Matching Games
           </h3>
           <p className="text-xs sm:text-sm text-[#4B5563]">
@@ -371,11 +371,11 @@ export default function ShopGames() {
           {groupedByLetter.map(([letter, games]) => (
             <section key={letter} id={`letter-${letter}`} className="space-y-3 sm:space-y-4">
               <div className="flex items-center gap-3">
-                <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#0B2D5B] text-white font-black text-sm sm:text-base flex items-center justify-center shadow-sm shrink-0">
+                <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#0B2D5B] text-white font-semibold text-sm sm:text-base flex items-center justify-center shadow-sm shrink-0">
                   {letter}
                 </span>
                 <div className="h-px flex-1 bg-[#E5E7EB]" />
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#6B7280] bg-[#FCFBF6] border border-[#E5E7EB] px-2.5 py-1 rounded-full shrink-0">
+                <span className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-[#6B7280] bg-[#FCFBF6] border border-[#E5E7EB] px-2.5 py-1 rounded-full shrink-0">
                   {games.length} {games.length === 1 ? 'Game' : 'Games'}
                 </span>
               </div>

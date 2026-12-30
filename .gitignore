@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local-only backups, notes, schemas & raw asset drops
+backups/
+FIVERR_DESCRIPTION.md
+supabase_clone_schema.sql
+public/oneclickshot.png
+public/drive-download-*/

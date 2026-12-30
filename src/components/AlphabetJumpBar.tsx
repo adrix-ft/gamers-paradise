@@ -16,7 +16,7 @@ export default function AlphabetJumpBar({
       <button
         type="button"
         onClick={() => onSelectLetter('ALL')}
-        className={`px-2.5 sm:px-3 h-7 sm:h-8 rounded-lg text-[10px] sm:text-xs font-black uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
+        className={`px-2.5 sm:px-3 h-7 sm:h-8 rounded-lg text-[10px] sm:text-xs font-semibold uppercase tracking-wider border transition-all cursor-pointer shrink-0 ${
           selectedLetter === 'ALL'
             ? 'bg-[#0B2D5B] text-white border-[#0B2D5B] shadow-xs'
             : 'bg-[#F5F4EE] text-[#4B5563] border-[#E5E7EB] hover:border-gray-300 hover:text-gray-900'
@@ -41,7 +41,7 @@ export default function AlphabetJumpBar({
                 ? `No games under ${letter}`
                 : `${count} game${count > 1 ? 's' : ''} starting with ${letter}`
             }
-            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-[11px] sm:text-xs font-black uppercase border flex items-center justify-center transition-all shrink-0 ${
+            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg text-[11px] sm:text-xs font-semibold uppercase border flex items-center justify-center transition-all shrink-0 ${
               active
                 ? 'bg-[#0B2D5B] text-white border-[#0B2D5B] shadow-xs cursor-pointer'
                 : disabled

@@ -41,6 +41,38 @@
   .gallery-scrollbar::-webkit-scrollbar-thumb:hover {
     background: #0B2D5B;
   }
+
+  /* Subtle animated pixel-grid shimmer placeholder while game covers load */
+  @keyframes pixel-shimmer {
+    0% {
+      background-position: -200% 0, 0 0;
+    }
+    100% {
+      background-position: 200% 0, 0 0;
+    }
+  }
+  @keyframes pixel-pulse {
+    0%, 100% {
+      opacity: 0.35;
+      transform: scale(0.92);
+    }
+    50% {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+  }
+  .cover-pixel-loader {
+    background-color: #EFECE3;
+    background-image:
+      linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.7) 50%, transparent 75%),
+      radial-gradient(#D6D1C4 1.5px, transparent 1.5px);
+    background-size: 200% 100%, 12px 12px;
+    animation: pixel-shimmer 1.6s linear infinite;
+  }
+  .pixel-dot-1 { animation: pixel-pulse 1.1s ease-in-out infinite 0s; }
+  .pixel-dot-2 { animation: pixel-pulse 1.1s ease-in-out infinite 0.15s; }
+  .pixel-dot-3 { animation: pixel-pulse 1.1s ease-in-out infinite 0.3s; }
+  .pixel-dot-4 { animation: pixel-pulse 1.1s ease-in-out infinite 0.45s; }
 }
 @layer base {
   html {

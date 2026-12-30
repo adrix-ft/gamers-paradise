@@ -48,7 +48,7 @@ export default function GameCatalogueCard({
 
         {(showOfferBadge || game.onSale) && (offerPricing || game.onSale) && (
           <div className="absolute top-2 left-2 z-10">
-            <span className="bg-emerald-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
+            <span className="bg-emerald-500 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider shadow">
               {offerPricing ? `SAVE ${offerPricing.discountPct}%` : 'OFFER'}
             </span>
           </div>
@@ -57,7 +57,7 @@ export default function GameCatalogueCard({
 
       <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between bg-[#FCFBF6]">
         <div>
-          <h3 className="text-[11px] sm:text-[13px] font-bold text-[#1F2937] group-hover:text-[#0B2D5B] line-clamp-1 uppercase tracking-tight transition-colors">
+          <h3 className="text-[11px] sm:text-[13px] font-medium text-[#1F2937] group-hover:text-[#0B2D5B] line-clamp-1 uppercase tracking-tight transition-colors">
             {game.title}
           </h3>
           <p className="text-[9px] sm:text-[10px] text-[#6B7280] font-semibold tracking-wider uppercase mt-0.5 truncate">
@@ -68,19 +68,19 @@ export default function GameCatalogueCard({
         <div className="mt-2 sm:mt-2.5 pt-2 border-t border-[#E5E7EB]/70 flex items-center justify-between gap-1.5">
           <div className="flex flex-col leading-tight min-w-0">
             {showCrossedOfferPrice && offerPricing ? (
-              <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
+              <span className="text-[9px] sm:text-[10px] font-normal text-gray-400 line-through">
                 {formatRupeeAmount(offerPricing.crossedOutPrice)}
               </span>
             ) : (
               game.onSale &&
               game.originalPrice && (
-                <span className="text-[9px] sm:text-[10px] font-bold text-red-400 line-through">
+                <span className="text-[9px] sm:text-[10px] font-normal text-gray-400 line-through">
                   {formatRupeeAmount(game.originalPrice)}
                 </span>
               )
             )}
             <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap">
-              <span className="text-xs sm:text-[15px] font-black text-gray-900">
+              <span className="text-xs sm:text-[15px] font-semibold text-gray-900">
                 {formatRupeeAmount(displayPrice)}
               </span>
               <span className="text-[9px] sm:text-[11px] font-semibold text-[#6B7280]">
@@ -89,7 +89,7 @@ export default function GameCatalogueCard({
             </span>
           </div>
 
-          <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937] group-hover:bg-[#0B2D5B] group-hover:text-white group-hover:border-[#0B2D5B] text-[10px] font-extrabold uppercase tracking-wider transition-colors shrink-0">
+          <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-[#F5F4EE] border border-[#E5E7EB] text-[#1F2937] group-hover:bg-[#0B2D5B] group-hover:text-white group-hover:border-[#0B2D5B] text-[10px] font-semibold uppercase tracking-wider transition-colors shrink-0">
             View
           </span>
         </div>
