@@ -736,11 +736,11 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-3">
+              <div className="grid grid-cols-[1fr_1.35fr] lg:grid-cols-1 gap-2 sm:gap-3">
                 <button
                   onClick={() => gameIsAvailable && !inCart && addToCart(rentGameToAdd, 'rent')}
                   disabled={inCart || !gameIsAvailable || activeMonthlyPrice <= 0}
-                  className={`w-full py-3 sm:py-4 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-semibold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md sm:shadow-lg ${
+                  className={`w-full py-3 sm:py-4 px-2 sm:px-6 rounded-xl sm:rounded-2xl font-semibold text-[10px] sm:text-sm uppercase tracking-wide sm:tracking-wider transition-all flex items-center justify-center gap-1 sm:gap-2 shadow-md sm:shadow-lg whitespace-nowrap ${
                     !gameIsAvailable || activeMonthlyPrice <= 0
                       ? 'bg-gray-200 text-gray-500 border border-transparent cursor-not-allowed shadow-inner'
                       : inCart
@@ -748,7 +748,7 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                       : 'bg-gray-900 hover:bg-gray-800 text-white border border-transparent hover:scale-[1.02] active:scale-95 cursor-pointer'
                   }`}
                 >
-                  {inCart ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />}
+                  {inCart ? <Check className="w-3.5 h-3.5 sm:w-5 sm:h-5 shrink-0" /> : <ShoppingCart className="w-3.5 h-3.5 sm:w-5 sm:h-5 shrink-0" />}
                   <span>
                     {!gameIsAvailable || activeMonthlyPrice <= 0
                       ? 'Unavailable'
@@ -762,11 +762,10 @@ export default function GameDetailsView({ gameTitle }: GameDetailsViewProps) {
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 sm:py-3.5 px-3 sm:px-6 rounded-xl sm:rounded-2xl font-semibold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 sm:gap-2 shadow-md bg-[#25D366] hover:bg-[#128C7E] text-white"
+                  className="w-full py-3 sm:py-3.5 px-2 sm:px-6 rounded-xl sm:rounded-2xl font-semibold text-[10px] sm:text-sm uppercase tracking-wide sm:tracking-wider transition-all flex items-center justify-center gap-1 sm:gap-2 shadow-md bg-[#25D366] hover:bg-[#128C7E] text-white whitespace-nowrap"
                 >
-                  <MessageCircle className="w-4 h-4" />
-                  <span className="sm:hidden">WhatsApp</span>
-                  <span className="hidden sm:inline">
+                  <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>
                     {gameIsAvailable ? 'Order on WhatsApp' : 'Ask Availability'}
                   </span>
                 </a>
