@@ -192,6 +192,7 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
   const [activeMobileTier, setActiveMobileTier] = useState<'extra' | 'deluxe'>('deluxe');
   const [showAccessGuide, setShowAccessGuide] = useState(false);
   const [expandedFeatures, setExpandedFeatures] = useState<Record<string, boolean>>({});
+  const [expandedDesktopExtras, setExpandedDesktopExtras] = useState<Record<string, boolean>>({});
 
   const tiers = [
     {
@@ -353,13 +354,17 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
       </div>
 
       {/* PS Plus Extra & Deluxe Cards */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 sm:gap-8 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 sm:gap-8 items-start">
         {tiers.map((tier) => {
           const { price, storePrice } = getPriceForSelection(tier.pricing, tier.selection);
           const savings = Math.max(0, storePrice - price);
           const planTitle = `${tier.name} - ${tier.selection.access} (${tier.selection.duration})`;
           const isMobileHidden = activeMobileTier !== tier.id;
           const featuresOpen = Boolean(expandedFeatures[tier.id]);
+          const extrasOpen = Boolean(expandedDesktopExtras[tier.id]);
+          const hasOverflowBenefits = tier.benefits.length > EXTRA_BENEFITS.length;
+          const visibleCountCollapsed = EXTRA_BENEFITS.length - 1; // 7 rows + 1 "View more" row = exact match to 8 rows
+          const hiddenCount = tier.benefits.length - visibleCountCollapsed;
 
           const rows: Array<{
             access: 'PS5 Primary' | 'PS5 Secondary' | 'PS4 Primary';
@@ -430,26 +435,59 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
 
                 {/* Official Styled Benefits List with Icons & Right Checkmarks */}
                 <div className={`${featuresOpen ? 'block' : 'hidden'} sm:block px-2 sm:px-3 divide-y divide-[#F3F4F6]`}>
-                  {tier.benefits.map((item) => (
-                    <div
-                      key={item.label}
-                      className="flex items-center justify-between gap-2.5 sm:gap-3 py-1.5 sm:py-2.5"
+                  {tier.benefits.map((item, idx) => {
+                    const hideOnDesktop = hasOverflowBenefits && !extrasOpen && idx >= visibleCountCollapsed;
+                    return (
+                      <div
+                        key={item.label}
+                        className={`${hideOnDesktop ? 'flex sm:hidden' : 'flex'} items-center justify-between gap-2.5 sm:gap-3 py-1.5 sm:py-2.5`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-6 h-6 flex items-center justify-center shrink-0">
+                            <PsPlusBenefitIcon icon={item.icon} />
+                          </span>
+                          <span
+                            className={`text-xs sm:text-[13px] truncate ${
+                              item.bold ? 'font-semibold text-[#111111]' : 'font-medium text-[#374151]'
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                        </div>
+                        <Check className="w-4 h-4 text-[#111111] shrink-0" strokeWidth={2.5} />
+                      </div>
+                    );
+                  })}
+
+                  {/* Desktop/Tablet "View more" row matching exact height of the 8th benefit row so both boxes align */}
+                  {hasOverflowBenefits && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedDesktopExtras((prev) => ({
+                          ...prev,
+                          [tier.id]: !extrasOpen,
+                        }))
+                      }
+                      className="hidden sm:flex w-full items-center justify-between gap-2.5 sm:gap-3 py-1.5 sm:py-2.5 text-left hover:bg-[#F9FAFB] rounded-lg transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-6 h-6 flex items-center justify-center shrink-0">
-                          <PsPlusBenefitIcon icon={item.icon} />
+                        <span className="w-6 h-6 rounded-md bg-[#FFC900]/20 text-[#111111] text-[10px] font-bold flex items-center justify-center shrink-0">
+                          {extrasOpen ? '−' : `+${hiddenCount}`}
                         </span>
-                        <span
-                          className={`text-xs sm:text-[13px] truncate ${
-                            item.bold ? 'font-semibold text-[#111111]' : 'font-medium text-[#374151]'
-                          }`}
-                        >
-                          {item.label}
+                        <span className="text-xs sm:text-[13px] font-semibold text-[#0B2D5B] truncate">
+                          {extrasOpen
+                            ? 'Show less'
+                            : `View ${hiddenCount} more (incl. Classics & Trials)`}
                         </span>
                       </div>
-                      <Check className="w-4 h-4 text-[#111111] shrink-0" strokeWidth={2.5} />
-                    </div>
-                  ))}
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#0B2D5B] shrink-0 transition-transform ${
+                          extrasOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
                 </div>
 
                 {/* 3 Months | 12 Months Interactive Matrix */}
