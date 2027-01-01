@@ -19,7 +19,6 @@ type PlanSelection = {
 
 interface BenefitRow {
   label: string;
-  bold?: boolean;
   icon: 'gift' | 'multiplayer' | 'discount' | 'content' | 'cloud' | 'shareplay' | 'catalogue' | 'ubisoft' | 'classics' | 'trials';
 }
 
@@ -30,14 +29,14 @@ const EXTRA_BENEFITS: BenefitRow[] = [
   { label: 'Exclusive content', icon: 'content' },
   { label: 'Cloud storage', icon: 'cloud' },
   { label: 'Share Play', icon: 'shareplay' },
-  { label: 'Game Catalogue', icon: 'catalogue', bold: true },
-  { label: 'Ubisoft+ Classics', icon: 'ubisoft', bold: true },
+  { label: 'Game Catalogue', icon: 'catalogue' },
+  { label: 'Ubisoft+ Classics', icon: 'ubisoft' },
 ];
 
 const DELUXE_BENEFITS: BenefitRow[] = [
-  ...EXTRA_BENEFITS.map((b) => ({ ...b, bold: false })),
-  { label: 'Classics Catalogue', icon: 'classics', bold: true },
-  { label: 'Game trials', icon: 'trials', bold: true },
+  ...EXTRA_BENEFITS,
+  { label: 'Classics Catalogue', icon: 'classics' },
+  { label: 'Game trials', icon: 'trials' },
 ];
 
 /** Exact custom SVG icons matching the official PlayStation Plus tier comparison card */
@@ -446,11 +445,7 @@ export default function Subscriptions({ embedded = false }: SubscriptionsProps) 
                           <span className="w-6 h-6 flex items-center justify-center shrink-0">
                             <PsPlusBenefitIcon icon={item.icon} />
                           </span>
-                          <span
-                            className={`text-xs sm:text-[13px] truncate ${
-                              item.bold ? 'font-semibold text-[#111111]' : 'font-medium text-[#374151]'
-                            }`}
-                          >
+                          <span className="text-xs sm:text-[13px] truncate font-medium text-[#374151]">
                             {item.label}
                           </span>
                         </div>
